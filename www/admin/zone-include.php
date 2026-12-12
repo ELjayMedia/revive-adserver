@@ -45,7 +45,12 @@ $advertiserId = (int) MAX_getValue('clientid');
 $placementId = (int) MAX_getValue('campaignid');
 $adId = (int) MAX_getValue('bannerid');
 $action = MAX_getValue('action');
-$aCurrent = MAX_getValue('includebanner');
+// Only accept positive integer IDs as keys
+$aCurrent = array_filter(
+    (array) MAX_getValue('includebanner', []),
+    fn($id) => is_int($id) && $id > 0,
+    ARRAY_FILTER_USE_KEY,
+);
 $hideInactive = MAX_getStoredValue('hideinactive', ($pref['ui_hide_inactive'] == true), null, true);
 $listorder = MAX_getStoredValue('listorder', 'name');
 $orderdirection = MAX_getStoredValue('orderdirection', 'up');
@@ -203,12 +208,6 @@ if (!empty($action) && PEAR::isError($result)) {
 MAX_displayPlacementAdSelectionViewForm($publisherId, $zoneId, $view, $pageName, $tabIndex, $aOtherZones);
 
 $aParams = MAX_getLinkedAdParams($zoneId);
-if ($aZone['type'] == MAX_ZoneEmail) {
-    // If the zone is an Email/Newsletter zone, change the existing
-    // ad type restriction from !txt to !htmltxt, to also disallow
-    // HTML banners as well as text banners
-    $aParams['ad_type'] = "!htmltxt";
-}
 
 if ($view == 'placement') {
     $aDirectLinkedAds = Admin_DA::getAdZones(['zone_id' => $zoneId], true, 'ad_id');

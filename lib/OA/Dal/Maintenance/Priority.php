@@ -557,10 +557,8 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
         ORDER BY zone_id";
         $rc = $this->oDbh->query($query);
         while ($aRow = $rc->fetchRow()) {
-            if (!isset($aResult[$aRow['zone_id']])) {
-                // No data available, forecast 0 impressions
-                $aResult[$aRow['zone_id']] = 0;
-            }
+            // No data available, forecast 0 impressions
+            $aResult[$aRow['zone_id']] ??= 0;
         }
         return $aResult;
     }
@@ -717,7 +715,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
      *               Returns false when the current date/time is not set in the
      *               OA_ServiceLocator.
      */
-    public function &getPreviousAdDeliveryInfo($aCurrentZones)
+    public function getPreviousAdDeliveryInfo($aCurrentZones)
     {
         OA::debug("  - Getting details of previous creative/zone delivery", PEAR_LOG_DEBUG);
         $aConf = $GLOBALS['_MAX']['CONF'];
@@ -1084,7 +1082,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
         if (!empty($aFinalResult)) {
             foreach ($aFinalResult as $aResult) {
                 if (isset($aResult['ad_id'])) {
-                    unset($aNotInLastOIPastDeliveryResult[$aResult['ad_id']][$aResult['zone_id']]);
+                    unset($aNotInLastOIPastDeliveryResult[(int) $aResult['ad_id']][(int) $aResult['zone_id']]);
                 }
             }
             foreach ($aNotInLastOIPastDeliveryResult as $adKey => $aTestZone) {
@@ -1338,9 +1336,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
             // Loop through the results, and ensure that an array exists for each
             // ad ID, zone ID pair, and also store the initial values of the data
             foreach ($aResult as $aRow) {
-                if (!isset($aPastPriorityResult[$aRow['ad_id']])) {
-                    $aPastPriorityResult[$aRow['ad_id']] = [];
-                }
+                $aPastPriorityResult[$aRow['ad_id']] ??= [];
                 if (!isset($aPastPriorityResult[$aRow['ad_id']][$aRow['zone_id']])) {
                     $aPastPriorityResult[$aRow['ad_id']][$aRow['zone_id']] = [
                         'ad_id' => $aRow['ad_id'],
@@ -1438,9 +1434,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
     {
         OA::debug('- Updating ECPM priorities ', PEAR_LOG_DEBUG);
         $aConf = $GLOBALS['_MAX']['CONF'];
-        $dbHasTransactionSupport = !((strcasecmp($aConf['database']['type'], 'mysql') === 0
-            || strcasecmp($aConf['database']['type'], 'mysqli') === 0)
-        && strcasecmp($aConf['table']['type'], 'myisam') === 0);
+        $dbHasTransactionSupport = strcasecmp($aConf['database']['type'], 'mysql') !== 0 && strcasecmp($aConf['database']['type'], 'mysqli') !== 0 || strcasecmp($aConf['table']['type'], 'myisam') !== 0;
         if ($dbHasTransactionSupport) {
             $oRes = $this->oDbh->beginTransaction();
             if (PEAR::isError($oRes)) {
@@ -1498,9 +1492,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
     {
         OA::debug('- Updating Campaigns ECPMs', PEAR_LOG_DEBUG);
         $aConf = $GLOBALS['_MAX']['CONF'];
-        $dbHasTransactionSupport = !((strcasecmp($aConf['database']['type'], 'mysql') === 0
-            || strcasecmp($aConf['database']['type'], 'mysqli') === 0)
-        && strcasecmp($aConf['table']['type'], 'myisam') === 0);
+        $dbHasTransactionSupport = strcasecmp($aConf['database']['type'], 'mysql') !== 0 && strcasecmp($aConf['database']['type'], 'mysqli') !== 0 || strcasecmp($aConf['table']['type'], 'myisam') !== 0;
         if ($dbHasTransactionSupport) {
             $oRes = $this->oDbh->beginTransaction();
             if (PEAR::isError($oRes)) {
@@ -1585,20 +1577,6 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
         }
         $currentOperationIntervalID = OX_OperationInterval::convertDateToOperationIntervalID($oDate);
         $aDates = OX_OperationInterval::convertDateToOperationIntervalStartAndEndDates($oDate);
-        // Delete all category-based (ie. link_type = MAX_AD_ZONE_LINK_CATEGORY) priorities
-        // from ad_zone_assoc
-        OA::debug('  - Zeroing category-based priorities', PEAR_LOG_DEBUG);
-        $table = $this->_getTablename('ad_zone_assoc');
-        $query = "
-            DELETE FROM
-            {$table}
-            WHERE
-                link_type = " . MAX_AD_ZONE_LINK_CATEGORY;
-        $rows = $this->oDbh->exec($query);
-        if (PEAR::isError($rows)) {
-            OA::debug('  - Error zeroing category-based priorities', PEAR_LOG_DEBUG);
-            return false;
-        }
         // Does the database in use support transactions?
         if ((strcasecmp($aConf['database']['type'], 'mysql') === 0 || strcasecmp($aConf['database']['type'], 'mysqli') === 0)
                 && strcasecmp($aConf['table']['type'], 'myisam') === 0
@@ -1616,7 +1594,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
                 FROM
                 {$table}
                 WHERE
-                    link_type = " . MAX_AD_ZONE_LINK_CATEGORY;
+                    link_type = " . MAX_AD_ZONE_LINK_NORMAL;
             $aRows = $this->oDbh->queryAll($query);
             if (PEAR::isError($aRows)) {
                 OA::debug('  - Error getting all existing ad/zone pairs with priorities', PEAR_LOG_DEBUG);
@@ -1629,7 +1607,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
             $aSetToZero = [];
             reset($aRows);
             foreach ($aRows as $aRow) {
-                if (is_null($aData[$aRow['zone_id']][$aRow['ad_id']])) {
+                if (!isset($aData[$aRow['zone_id']][$aRow['ad_id']])) {
                     // There is no new priority value for this existing ad/zone pair
                     $aSetToZero[$aRow['zone_id']][$aRow['ad_id']] = true;
                 }
@@ -1673,7 +1651,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
                                 {$table}
                                 SET
                                     priority = " . (float) $aAdZonePriority['priority'] . ",
-                                    priority_factor = " . (is_null($aAdZonePriority['priority_factor']) ? 'NULL' : $aAdZonePriority['priority_factor']) . ",
+                                    priority_factor = " . ($aAdZonePriority['priority_factor'] ?? 'NULL') . ",
                                     to_be_delivered = " . (empty($aAdZonePriority['to_be_delivered']) ? 0 : 1) . "
                                 WHERE
                                     ad_id = {$aAdZonePriority['ad_id']}
@@ -1732,7 +1710,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
                                 {$table}
                                 SET
                                     priority = " . (float) $aAdZonePriority['priority'] . ",
-                                    priority_factor = " . (is_null($aAdZonePriority['priority_factor']) ? 'NULL' : $aAdZonePriority['priority_factor']) . ",
+                                    priority_factor = " . ($aAdZonePriority['priority_factor'] ?? 'NULL') . ",
                                     to_be_delivered = " . (empty($aAdZonePriority['to_be_delivered']) ? 0 : 1) . "
                                 WHERE
                                     ad_id = {$aAdZonePriority['ad_id']}
@@ -1943,7 +1921,8 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
                 $aResult[$row['ad_id']] = $row['required_impressions'];
             }
             return $aResult;
-        } elseif (PEAR::isError($rc, DB_ERROR_NOSUCHTABLE)) {
+        }
+        if (PEAR::isError($rc, DB_ERROR_NOSUCHTABLE)) {
             return [];
         }
         MAX::raiseError($rc, MAX_ERROR_DBFAILURE, PEAR_ERROR_DIE);
@@ -1986,7 +1965,8 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
                 $aResult[$row['zone_id']][$row['ad_id']] = $row['required_impressions'];
             }
             return $aResult;
-        } elseif (PEAR::isError($rc, DB_ERROR_NOSUCHTABLE)) {
+        }
+        if (PEAR::isError($rc, DB_ERROR_NOSUCHTABLE)) {
             return [];
         }
         MAX::raiseError($rc, MAX_ERROR_DBFAILURE, PEAR_ERROR_DIE);
@@ -1995,7 +1975,7 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
     /**
      * A method to get the ad/zone associations, based on a list of advertisement IDs.
      * Only returns normal ad/zone associations (ie. link_type = MAX_AD_ZONE_LINK_NORMAL),
-     * not special direct selection associations, or category associations.
+     * not special direct selection associations.
      *
      * @param array $aAdvertID An array of advertisement IDs.
      * @return mixed An array of arrays, indexed by advertisement ID, with each
@@ -2187,13 +2167,11 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
         // Check each operation interval ID has a forecast impression value,
         // and if not, set to the system default.
         for ($operationIntervalID = 0; $operationIntervalID < OX_OperationInterval::operationIntervalsPerWeek(); $operationIntervalID++) {
-            if (!isset($aFinalResult[$operationIntervalID])) {
-                $aFinalResult[$operationIntervalID] = [
-                    'zone_id' => $zoneId,
-                    'forecast_impressions' => $averageForecastImpressions,
-                    'operation_interval_id' => $operationIntervalID,
-                ];
-            }
+            $aFinalResult[$operationIntervalID] ??= [
+                'zone_id' => $zoneId,
+                'forecast_impressions' => $averageForecastImpressions,
+                'operation_interval_id' => $operationIntervalID,
+            ];
         }
         // Overwrite current OI with previous OI to match the zone forecasting algorithm
         $currOI = OX_OperationInterval::convertDateToOperationIntervalID($oDate);
@@ -2224,7 +2202,8 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
         if (empty($this->oLock)) {
             OA::debug('  - Lock wasn\'t acquired by the same DB connection', PEAR_LOG_ERR);
             return false;
-        } elseif (!$this->oLock->hasSameId('mpe')) {
+        }
+        if (!$this->oLock->hasSameId('mpe')) {
             OA::debug('  - Lock names to not match', PEAR_LOG_ERR);
             return false;
         }
@@ -2485,15 +2464,13 @@ class OA_Dal_Maintenance_Priority extends OA_Dal_Maintenance_Common
                 OA::debug('  - Error retreiving campaign record from database', PEAR_LOG_DEBUG);
                 continue;
             }
-            if (!isset($aResult[$aRow['campaignid']])) {
-                $aResult[$aRow['campaignid']] = [
-                    $idxRevenue => $aRow['revenue'],
-                    $idxRevenueType => $aRow['revenue_type'],
-                    $idxActivate => $aRow['activate_time'],
-                    $idxExpire => $aRow['expire_time'],
-                    $idxAds => [],
-                ];
-            }
+            $aResult[$aRow['campaignid']] ??= [
+                $idxRevenue => $aRow['revenue'],
+                $idxRevenueType => $aRow['revenue_type'],
+                $idxActivate => $aRow['activate_time'],
+                $idxExpire => $aRow['expire_time'],
+                $idxAds => [],
+            ];
             if (!isset($aResult[$aRow['campaignid']][$idxAds][$aRow['bannerid']])) {
                 $aResult[$aRow['campaignid']][$idxAds][$aRow['bannerid']][$idxWeight] = $aRow['weight'];
                 $aResult[$aRow['campaignid']][$idxAds][$aRow['bannerid']][$idxZones] = [];

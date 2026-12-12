@@ -149,6 +149,7 @@ assetClientCacheExpire              = 3600  ; Used to create the browser caching
                                             ; of semi-static delivery files, e.g. asyncjs.php
 secret                              = secret
 clickUrlValidity                    = 0;    ; Click URL open redirect validity in seconds
+logUrlValidity                      = 0;    ; Impression logging URL validity in seconds
 relAttribute                        = noopener nofollow
 relPreconnect                       = false
 
@@ -241,7 +242,6 @@ account_user_permission_assoc            = account_user_permission_assoc
 accounts                                 = accounts
 acls                                     = acls
 acls_channel                             = acls_channel
-ad_category_assoc                        = ad_category_assoc
 ad_zone_assoc                            = ad_zone_assoc
 affiliates                               = affiliates
 affiliates_extra                         = affiliates_extra
@@ -251,7 +251,6 @@ audit                                    = audit
 banners                                  = banners
 campaigns                                = campaigns
 campaigns_trackers                       = campaigns_trackers
-category                                 = category
 channel                                  = channel
 clients                                  = clients
 data_intermediate_ad                     = data_intermediate_ad
@@ -399,13 +398,10 @@ persistent          = false
 [sync]
 checkForUpdates = true
 shareStack      = true
+minimumStability = stable
 
-[oacSync]
-protocol    = https
-host        = sync.revive-adserver.com
-path        = /xmlrpc.php
-httpPort    = 80
-httpsPort   = 443
+[rvSync]
+endpoint = https://sync.revive-adserver.com/v1/sync
 
 ;------------------------------------------------------------------------------------------;
 ; Plugins Settings                                                                         ;
@@ -449,6 +445,7 @@ enabledForZoneLinking=false
 [security]
 passwordMinLength=12
 badLoginLogPath=
+allowLinkingExistingUsers=false
 
 ;------------------------------------------------------------------------------------------;
 ; Test configuration

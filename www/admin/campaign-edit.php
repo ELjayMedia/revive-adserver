@@ -160,23 +160,15 @@ if ($campaignid != "") {
         $campaign['target_value'] = '-';
     }
 
-    if (!isset($campaign["activate_f"])) {
-        $campaign["activate_f"] = "-";
-    }
+    $campaign["activate_f"] ??= "-";
 
-    if (!isset($campaign["expire_f"])) {
-        $campaign["expire_f"] = "-";
-    }
+    $campaign["expire_f"] ??= "-";
 
     // Set the default financial information
-    if (!isset($campaign['revenue'])) {
-        $campaign['revenue'] = OA_Admin_NumberFormat::formatNumber(0, 4);
-    }
+    $campaign['revenue'] ??= OA_Admin_NumberFormat::formatNumber(0, 4);
 
     // Set the default eCPM prioritization settings
-    if (!isset($campaign['ecpm'])) {
-        $campaign['ecpm'] = OA_Admin_NumberFormat::formatNumber(0, 4);
-    }
+    $campaign['ecpm'] ??= OA_Admin_NumberFormat::formatNumber(0, 4);
 } else {
     // New campaign
     $doClients = OA_Dal::factoryDO('clients');
@@ -440,7 +432,7 @@ function buildDateFormSection(&$form, $campaign, $newCampaign)
     $actDateGroup ['radioNow'] = $form->createElement('radio', 'startSet', null, $GLOBALS ['strActivateNow'], 'f', ['id' => 'startSet_immediate' ]);
     $actDateGroup ['radioSpecific'] = $form->createElement('radio', 'startSet', null, $GLOBALS ['strSetSpecificDate'], 't', ['id' => 'startSet_specific' ]);
 
-    $specificStartDateGroup ['date'] = $form->createElement('text', 'start', null, ['id' => 'start', 'class' => 'small' ]);
+    $specificStartDateGroup ['date'] = $form->createElement('text', 'start', null, ['id' => 'start', 'class' => 'small', 'dir' => 'ltr' ]);
     $specificStartDateGroup ['cal_img'] = $form->createElement('html', 'start_button', "<a href='#' id='start_button'><img src='" . OX::assetPath() . "/images/icon-calendar.gif' align= 'absmiddle' /></a>");
     $specificStartDateGroup ['note'] = $form->createElement('html', 'activation_note', $GLOBALS ['strActivationDateComment']);
     $actDateGroup ['specificDate'] = $form->createElement('group', 'g_specificStartDate', null, $specificStartDateGroup, null, false);
@@ -455,7 +447,7 @@ function buildDateFormSection(&$form, $campaign, $newCampaign)
     $expDateGroup ['disablednote'] = $form->createElement('custom', 'date-campaign-date-limit-set-note', null, null, false);
     $form->addDecorator('date-campaign-date-limit-set-note', 'tag', ['attributes' => ['id' => 'date-section-limit-date-set', 'class' => 'hide' ] ]);
 
-    $specificEndDateGroup ['date'] = $form->createElement('text', 'end', null, ['id' => 'end', 'class' => 'small' ]);
+    $specificEndDateGroup ['date'] = $form->createElement('text', 'end', null, ['id' => 'end', 'class' => 'small', 'dir' => 'ltr' ]);
     $specificEndDateGroup ['cal_img'] = $form->createElement('html', 'end_button', "<a href='#' id='end_button'><img src='" . OX::assetPath() . "/images/icon-calendar.gif' align='absmiddle' /></a>");
     $specificEndDateGroup ['note'] = $form->createElement('html', 'expiration_note', $GLOBALS ['strExpirationDateComment']);
     $expDateGroup ['specificDate'] = $form->createElement('group', 'g_specificEndDate', null, $specificEndDateGroup, null, false);
@@ -714,9 +706,7 @@ function processCampaignForm($form)
 
         // If this is a remnant, ecpm or override campaign with an expiry date, set the target's to unlimited
         if (!empty($expire) &&
-            ($aFields['campaign_type'] == OX_CAMPAIGN_TYPE_REMNANT
-                || $aFields['campaign_type'] == OX_CAMPAIGN_TYPE_ECPM
-                || $aFields['campaign_type'] == OX_CAMPAIGN_TYPE_OVERRIDE)
+            (in_array($aFields['campaign_type'], [OX_CAMPAIGN_TYPE_REMNANT, OX_CAMPAIGN_TYPE_ECPM, OX_CAMPAIGN_TYPE_OVERRIDE]))
         ) {
             $aFields['impressions'] = $aFields['clicks'] = $aFields['conversions'] = -1;
         } else {
@@ -771,7 +761,7 @@ function processCampaignForm($form)
             // Daily targets need to be set only if the campaign doesn't have both expiration and lifetime targets
             $hasExpiration = !empty($expire);
             $hasLifetimeTargets = $aFields['impressions'] != -1 || $aFields['clicks'] != -1 || $aFields['conversions'] != -1;
-            if (!($hasExpiration && $hasLifetimeTargets) && (isset($aFields['target_value'])) && ($aFields['target_value'] != '-')) {
+            if ((!$hasExpiration || !$hasLifetimeTargets) && (isset($aFields['target_value'])) && ($aFields['target_value'] != '-')) {
                 switch ($aFields['target_type']) {
                     case 'target_impression':
                         $target_impression = $aFields['target_value'];

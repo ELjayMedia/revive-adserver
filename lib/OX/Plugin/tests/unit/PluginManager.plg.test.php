@@ -587,8 +587,19 @@ class Test_OX_PluginManager extends UnitTestCase
             ],
         );
         $oManager = new $oMockManager($this);
-        $oManager->setReturnValue('_auditStart', true);
-
+        for ($index = 0; $index < 5; $index++) {
+            $oManager->setReturnValueAt($index, '_auditStart', 101 + $index);
+        }
+        $oManager->expectCallCount('_auditStart', 5);
+        // Only the successful uninstalls should complete their original audit records.
+        $oManager->expectCallCount('_auditUpdate', 3);
+        foreach ([102, 104, 105] as $index => $auditId) {
+            $oManager->expectAt($index, '_auditUpdate', [[
+                'description' => 'PLUGIN UNINSTALL COMPLETE',
+                'action' => UPGRADE_ACTION_UNINSTALL_SUCCEEDED,
+                'id' => $auditId,
+            ]]);
+        }
 
         // Test 1 - no plugins to uninstall
         $aPlugins = [];
@@ -889,6 +900,37 @@ class Test_OX_PluginManager extends UnitTestCase
         $oManager->tally();
     }
 
+
+    public function testRetainedGroupsAreNotUninstalledWhenOrderChanges()
+    {
+        Mock::generatePartial('OX_PluginManager', $mockManager = 'OX_PluginManager_ReorderedGroupsTest' . rand(), [
+            '_canUpgradeComponentGroup', '_uninstallComponentGroups',
+        ]);
+        $manager = new $mockManager($this);
+        $manager->setReturnValue('_canUpgradeComponentGroup', true);
+        $manager->setReturnValue('_uninstallComponentGroups', true);
+        $manager->expectCallCount('_uninstallComponentGroups', 1);
+        $manager->expectAt(0, '_uninstallComponentGroups', [[0 => ['name' => 'removed']]]);
+
+        $old = [['name' => 'removed'], ['name' => 'retained']];
+        $new = [['name' => 'retained']];
+        $this->assertTrue($manager->_canUpgradeComponentGroups($new, $old));
+        $this->assertEqual([0 => ['name' => 'removed']], $old);
+        $this->assertTrue($manager->_upgradeComponentGroups($new, $old));
+
+        $old = [['name' => 'first'], ['name' => 'second']];
+        $new = [['name' => 'second'], ['name' => 'first']];
+        $this->assertTrue($manager->_canUpgradeComponentGroups($new, $old));
+        $this->assertEqual([], $old);
+        $this->assertTrue($manager->_upgradeComponentGroups($new, $old));
+
+        $old = [4 => ['name' => 'first'], 8 => ['name' => 'second']];
+        $new = [2 => ['name' => 'second'], 7 => ['name' => 'first']];
+        $this->assertTrue($manager->_canUpgradeComponentGroups($new, $old));
+        $this->assertEqual([], $old);
+        $this->assertTrue($manager->_upgradeComponentGroups($new, $old));
+        $manager->tally();
+    }
 
     public function test_upgradeComponentGroups()
     {

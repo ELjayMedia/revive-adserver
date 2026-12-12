@@ -70,12 +70,17 @@ $GLOBALS['strBasicInformation'] = "Basisinformatie";
 $GLOBALS['strAdministratorEmail'] = "Beheerder e-mail adres";
 $GLOBALS['strAdminCheckUpdates'] = "Automatisch controleren op productupdates en beveiligingswaarschuwingen (aanbevolen).";
 $GLOBALS['strAdminShareStack'] = "Technische informatie delen met het {$PRODUCT_NAME} Team om te helpen met de ontwikkeling en het testen.";
+$GLOBALS['strMinimumReleaseStability'] = "Minimale release stabiliteit";
+$GLOBALS['strStableReleases'] = "Stabiel";
+$GLOBALS['strDevelopmentReleases'] = "Ontwikkeling";
+$GLOBALS['strInvalidReleaseStability'] = "Selecteer een geldige minimale release-stabiliteit.";
 $GLOBALS['strNovice'] = "Verwijder-acties vereisen voor de veiligheid een bevestiging";
 $GLOBALS['strUserlogEmail'] = "Sla alle uitgaande e-mails op";
 $GLOBALS['strEnableDashboard'] = "Inschakelen van dashboard";
 $GLOBALS['strEnableDashboardSyncNotice'] = "Schakel <a href='account-settings-update.php'>controleren op updates</a> in om het dashboard te gebruiken.";
 $GLOBALS['strTimezone'] = "Tijdzone";
 $GLOBALS['strEnableAutoMaintenance'] = "Automatisch het onderhoudsproces uitvoeren tijdens uitlevering van banners als gepland onderhoud niet is ingesteld";
+$GLOBALS['strInvalidLanguage'] = "Ongeldige taal";
 
 // Database Settings
 $GLOBALS['strDatabaseSettings'] = "Database instellingen";
@@ -112,6 +117,7 @@ $GLOBALS['strSecurityAndDebug'] = "Beveiliging en Debug Instellingen";
 $GLOBALS['strSecuritySettings'] = "Beveiligingsinstellingen";
 $GLOBALS['strSecurityPasswordMinLength'] = "Minimale wachtwoord lengte";
 $GLOBALS['strSecurityBadLoginPath'] = "Logbestand voor foute logins";
+$GLOBALS['strSecurityAllowLinkingExistingUsers'] = "Beheerders toestaan bestaande gebruikers te koppelen (niet veilig op gedeelde instanties)";
 
 // Audit Trail Settings
 $GLOBALS['strAuditTrailSettings'] = "Audit Trail Instellingen";
@@ -197,6 +203,7 @@ $GLOBALS['strDeliveryAclsDirectSelection'] = "Evalueer uitleveringsregels voor b
 $GLOBALS['strDeliveryObfuscate'] = "Verberg verzameling uitleveringsregels bij het aflevering van banners";
 $GLOBALS['strDeliveryPreconnect'] = "Vraag browsers om vooraf verbinding te maken met de URL van de afbeelding (indien anders dan de uitleverings-URL, alleen HTTPS-functie)";
 $GLOBALS['strDeliveryClickUrlValidity'] = "Geldigheid van aangepaste bestemming URL-doorverwijzingen in {clickurl} macro's (seconden). Voer 0 in om doorverwijzingen niet toe te staan";
+$GLOBALS['strDeliveryLogUrlValidity'] = "Geldigheid van ondertekende log-URL's (seconden). Voer 0 in om de vervaltermijn uit te schakelen";
 $GLOBALS['strDeliveryRelAttribute'] = "Standaard rel attribuut voor &lt;a href&gt; HTML tags";
 $GLOBALS['strGlobalDefaultBannerInvalidZone'] = "Algemene standaard HTML Banner voor niet-bestaande zones";
 $GLOBALS['strGlobalDefaultBannerSuspendedAccount'] = "Algemene standaard HTML Banner voor opgeschorte accounts";

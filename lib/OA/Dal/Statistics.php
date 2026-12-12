@@ -62,13 +62,11 @@ class OA_Dal_Statistics extends OA_Dal
     private function getTimeZone($localTZ = false)
     {
         if (empty($localTZ)) {
-            $oTz = new Date_TimeZone('UTC');
-        } else {
-            $oNow = new Date();
-            $oTz = $oNow->tz;
+            return new Date_TimeZone('UTC');
         }
+        $oNow = new Date();
 
-        return $oTz;
+        return $oNow->tz;
     }
 
     /**
@@ -173,6 +171,21 @@ class OA_Dal_Statistics extends OA_Dal
                 $oDate->setTZ($oUTC);
                 $oDate->convertTZ($oTz);
                 $aRow['day'] = $oDate->format('%Y-%m-%d');
+                $aRow['hour'] = $oDate->getHour();
+
+                // Two UTC hours can map to the same local hour when DST ends.
+                $key = sprintf('%s %02d', $aRow['day'], $aRow['hour']);
+                if (isset($aResult[$key])) {
+                    foreach ($aRow as $field => $value) {
+                        if ($field === 'day' || $field === 'hour') {
+                            continue;
+                        }
+                        $aResult[$key][$field] += $value;
+                    }
+                    continue;
+                }
+                $aResult[$key] = $aRow;
+                continue;
             }
 
             // Add entry

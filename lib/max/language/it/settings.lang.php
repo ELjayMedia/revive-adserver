@@ -72,12 +72,17 @@ $GLOBALS['strBasicInformation'] = "Informazioni di base";
 $GLOBALS['strAdministratorEmail'] = "Indirizzo email dell'Amministratore";
 $GLOBALS['strAdminCheckUpdates'] = "Controlla aggiornamenti disponibili";
 $GLOBALS['strAdminShareStack'] = "Condividi informazioni tecniche con il team di {$PRODUCT_NAME} per aiutarli nelle fasi di sviluppo e test.";
+$GLOBALS['strMinimumReleaseStability'] = "Stabilità minima di rilascio";
+$GLOBALS['strStableReleases'] = "Stabile";
+$GLOBALS['strDevelopmentReleases'] = "Sviluppo";
+$GLOBALS['strInvalidReleaseStability'] = "Selezionare una stabilità di rilascio minima valida.";
 $GLOBALS['strNovice'] = "Per sicurezza, le cancellazioni richiedono la conferma";
 $GLOBALS['strUserlogEmail'] = "Registra tutte le email in uscita";
 $GLOBALS['strEnableDashboard'] = "Abilita dashboard";
 $GLOBALS['strEnableDashboardSyncNotice'] = "Per favore abilita <a href='account-settings-update.php'>Controllo aggiornamenti</a> se vuoi usare la bacheca.";
 $GLOBALS['strTimezone'] = "Fuso orario";
-$GLOBALS['strEnableAutoMaintenance'] = "Esegue automaticamente la manutenzione durante la consegna se la manutenzione progeammata non è impostata.";
+$GLOBALS['strEnableAutoMaintenance'] = "Esegue automaticamente la manutenzione durante la consegna se la manutenzione programmata non è impostata.";
+$GLOBALS['strInvalidLanguage'] = "Lingua non valida";
 
 // Database Settings
 $GLOBALS['strDatabaseSettings'] = "Impostazioni database";
@@ -114,6 +119,7 @@ $GLOBALS['strSecurityAndDebug'] = "Impostazioni di sicurezza e debug";
 $GLOBALS['strSecuritySettings'] = "Impostazioni di sicurezza";
 $GLOBALS['strSecurityPasswordMinLength'] = "Lunghezza minima della password";
 $GLOBALS['strSecurityBadLoginPath'] = "File di log per accessi errati";
+$GLOBALS['strSecurityAllowLinkingExistingUsers'] = "Consenti ai manager di collegare utenti esistenti (non sicuro sulle istanze condivise)";
 
 // Audit Trail Settings
 $GLOBALS['strAuditTrailSettings'] = "Impostazioni Audit Trail";
@@ -199,6 +205,7 @@ $GLOBALS['strDeliveryAclsDirectSelection'] = "Valuta le regole di consegna banne
 $GLOBALS['strDeliveryObfuscate'] = "Regola di consegna offuscata impostata quando consegna annunci";
 $GLOBALS['strDeliveryPreconnect'] = "Richiedi ai browser di pre-connettersi all'URL delle immagini (se diverso dall'URL di consegna, solo con HTTPS)";
 $GLOBALS['strDeliveryClickUrlValidity'] = "Validità delle destinazioni personalizzate nelle macro {clickurl} (in secondi). Inserire 0 per disattivare la funzionalità.";
+$GLOBALS['strDeliveryLogUrlValidity'] = "Validità degli URL di registrazione dell'impressione firmati (secondi). Inserisci 0 per disabilitare la scadenza";
 $GLOBALS['strDeliveryRelAttribute'] = "Attributo rel predefinito per i tag &lt;a href&gt; HTML";
 $GLOBALS['strGlobalDefaultBannerInvalidZone'] = "Banner HTML predefinito globale per zone non esistenti";
 $GLOBALS['strGlobalDefaultBannerSuspendedAccount'] = "Banner HTML predefinito globale per gli account sospesi";

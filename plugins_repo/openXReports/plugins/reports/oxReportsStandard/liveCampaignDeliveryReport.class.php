@@ -45,7 +45,7 @@ class Plugins_Reports_OxReportsStandard_LiveCampaignDeliveryReport extends Plugi
         $this->_categoryName = $this->translate("Standard Reports");
         $this->_author = 'Scott Switzer';
         $this->_export = 'xls';
-        $this->_authorize = [OA_ACCOUNT_ADMIN, OA_ACCOUNT_MANAGER];
+        $this->_authorize = [OA_ACCOUNT_MANAGER];
 
         $this->_import = $this->getDefaults();
         $this->saveDefaults();
@@ -474,11 +474,9 @@ class Plugins_Reports_OxReportsStandard_LiveCampaignDeliveryReport extends Plugi
         $dalCampaigns = OA_Dal::factoryDAL('campaigns');
         $isTargeted = $dalCampaigns->isTargeted($campaignId);
         if ($isTargeted) {
-            $type = $this->translate("Targeted");
-        } else {
-            $type = $this->translate("Run of Site");
+            return $this->translate("Targeted");
         }
-        return $type;
+        return $this->translate("Run of Site");
     }
 
     /**
@@ -492,11 +490,9 @@ class Plugins_Reports_OxReportsStandard_LiveCampaignDeliveryReport extends Plugi
     public function _decodeStatusDescription($isActive)
     {
         if ($isActive == OA_ENTITY_STATUS_RUNNING) {
-            $type = $this->translate("Running");
-        } else {
-            $type = $this->translate("Stopped");
+            return $this->translate("Running");
         }
-        return $type;
+        return $this->translate("Stopped");
     }
 
     /**
@@ -755,6 +751,10 @@ class Plugins_Reports_OxReportsStandard_LiveCampaignDeliveryReport extends Plugi
      */
     public function _calculateTodaysPercentDifference($todaysImpressions, $yesterdaysImpressions, $yesterdaysImpressionsToSameHourAsNow, $remainingDays, $campaignImpressionsToLastNight, $desiredImpressions)
     {
+        if ($yesterdaysImpressionsToSameHourAsNow <= 0) {
+            return false;
+        }
+
         // The number of impressions that are predicted to happen "today" is the number of impressions delivered so
         // far today, multiplied by the total number of impressions delivered yesterday divided by how many of those
         // impressions had been delivered so far at the same point in time yesterday

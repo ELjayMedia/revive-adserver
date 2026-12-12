@@ -2,6 +2,102 @@
 
 All notable changes to Revive Adserver will be documented in this file.
 
+## [6.1.0] - 2026-11-25
+
+### [Security fixes](https://www.revive-adserver.com/security/revive-sa-2026-005/)
+
+- [CVE-2026-133210](https://www.cve.org/CVERecord?id=CVE-2026-133210): SQL injection in zone banner linking
+- [CVE-2026-133208](https://www.cve.org/CVERecord?id=CVE-2026-133208): Reflected XSS through delivery macro re-injection
+- [CVE-2026-133202](https://www.cve.org/CVERecord?id=CVE-2026-133202): Cross-advertiser tracker association metadata disclosure
+- [CVE-2026-133203](https://www.cve.org/CVERecord?id=CVE-2026-133203): Cross-tracker conversion-variable injection suppressing conversions
+- [CVE-2026-133211](https://www.cve.org/CVERecord?id=CVE-2026-133211): Reflected XSS through the ct0 delivery parameter
+- [CVE-2026-133204](https://www.cve.org/CVERecord?id=CVE-2026-133204): Cross-agency campaign and banner name disclosure in zone linking
+- [CVE-2026-133205](https://www.cve.org/CVERecord?id=CVE-2026-133205): Cross-agency advertiser and website name disclosure in XLS reports
+- [CVE-2026-133206](https://www.cve.org/CVERecord?id=CVE-2026-133206): XML injection in VAST delivery responses
+- [CVE-2026-133207](https://www.cve.org/CVERecord?id=CVE-2026-133207): Formula injection via entity names in XLS reports
+- [CVE-2026-133209](https://www.cve.org/CVERecord?id=CVE-2026-133209): Deleted entity accounts remain active after incomplete cleanup
+
+### Fixes
+
+- Fixed extra space below banners served by asynchronous tags ([#973](https://github.com/revive-adserver/revive-adserver/pull/973))
+- Avoided full banner table scans when auditing duplicated SQL images ([#1788](https://github.com/revive-adserver/revive-adserver/pull/1788))
+- Users with only trafficker permissions could see a JavaScript alert error when linking or unlinking campaigns or banners to a zone ([#1698](https://github.com/revive-adserver/revive-adserver/issues/1698))
+- New `script/console` commands were not verifying the accuracy of the hostname, when provided through the `-H` option ([#1695](https://github.com/revive-adserver/revive-adserver/issues/1695))
+- Added missing escaping in conversion comments when displayed in conversion statistics ([#1708](https://github.com/revive-adserver/revive-adserver/issues/1708))
+- Added proper validation to tracker variable names ([#1707](https://github.com/revive-adserver/revive-adserver/issues/1707))
+- The *Account Preferences* section was not accessible from the UI due to a permissions error ([#1711](https://github.com/revive-adserver/revive-adserver/issues/1711))
+- Added validation to the language field in user preferences and optimized language loading ([#1710](https://github.com/revive-adserver/revive-adserver/issues/1710))
+- Delivery capping / blocking values were correctly saved for banners, but not displayed back on the UI ([#1709](https://github.com/revive-adserver/revive-adserver/issues/1709))
+- Added missing HTML escaping in the error message when trying to link a wrong type of banner to a zone ([#1703](https://github.com/revive-adserver/revive-adserver/issues/1703))
+- Fixed PHP fatal error when opening the tracker append code page ([#1719](https://github.com/revive-adserver/revive-adserver/issues/1719))
+- Fixed a PHP fatal error when reporting database errors during an upgrade ([#1721](https://github.com/revive-adserver/revive-adserver/issues/1721))
+- Added missing HTML escaping to the campaign name in email-zone date-conflict errors ([#1763](https://github.com/revive-adserver/revive-adserver/issues/1763))
+- Existing users with legacy usernames containing spaces could not be linked to accounts or have their permissions updated ([#1764](https://github.com/revive-adserver/revive-adserver/issues/1764))
+- Added missing HTML escaping to campaign names in the zone linked-banners view ([#1769](https://github.com/revive-adserver/revive-adserver/issues/1769))
+- Improved ownership validation to prevent bypassing the restriction on moving trackers to a client belonging to a different manager ([#1773](https://github.com/revive-adserver/revive-adserver/issues/1773))
+- Disabled banner storage types could still be selected through modified form submissions ([#1777](https://github.com/revive-adserver/revive-adserver/issues/1777))
+- The dashboard statistics graph could scan the whole `data_summary_ad_hourly` table for managers with a large number of banners ([#1775](https://github.com/revive-adserver/revive-adserver/issues/1775))
+- Fixed calendar language fallback when using legacy language names or no user language preference ([#1758](https://github.com/revive-adserver/revive-adserver/pull/1758))
+- Added missing installer state and authentication checks before finalising an up-to-date installation ([#1761](https://github.com/revive-adserver/revive-adserver/issues/1761))
+- Fixed date delivery limitations blocking delivery when no date was selected ([#1755](https://github.com/revive-adserver/revive-adserver/pull/1755))
+- Fixed SMTP authentication with usernames or passwords containing reserved URI characters ([#1779](https://github.com/revive-adserver/revive-adserver/issues/1779))
+- Fixed the file delivery cache reporting success when writing or replacing a cache file failed ([#1753](https://github.com/revive-adserver/revive-adserver/pull/1753))
+- Fixed a division-by-zero error in the Campaign Delivery Report when no impressions were delivered during yesterday's comparison hours ([#1749](https://github.com/revive-adserver/revive-adserver/pull/1749))
+- Fixed incorrect conversion success rates in entity statistics and totals ([#1747](https://github.com/revive-adserver/revive-adserver/pull/1747))
+- Fixed plugin installation only validating menu definitions for the first account type ([#1746](https://github.com/revive-adserver/revive-adserver/pull/1746))
+- Fixed a PHP warning when opening an unknown or expired password recovery link ([#1744](https://github.com/revive-adserver/revive-adserver/pull/1744))
+- Fixed plugin upgrades repeatedly applying preference batches and ignoring registration or removal failures ([#1743](https://github.com/revive-adserver/revive-adserver/pull/1743))
+- Fixed PHP warnings and schema paths being cleared during plugin upgrade integrity checks ([#1742](https://github.com/revive-adserver/revive-adserver/pull/1742))
+- Fixed successful plugin component uninstalls being recorded as failed installations in the upgrade audit ([#1741](https://github.com/revive-adserver/revive-adserver/pull/1741))
+- Fixed package upgrades potentially uninstalling retained components when component groups were reordered or an earlier group was removed ([#1739](https://github.com/revive-adserver/revive-adserver/pull/1739))
+- Fixed database upgrades continuing after a field or index migration hook reported failure ([#1738](https://github.com/revive-adserver/revive-adserver/pull/1738))
+- Fixed campaign impression distribution using another manager's timezone when managers have different timezone preferences ([#1737](https://github.com/revive-adserver/revive-adserver/pull/1737))
+- Fixed the remnant eCPM algorithm using default zone forecasts after processing the first agency ([#1736](https://github.com/revive-adserver/revive-adserver/pull/1736))
+- Fixed local hourly statistics showing mismatched dates and hours and splitting totals during the end of daylight saving time ([#1735](https://github.com/revive-adserver/revive-adserver/pull/1735))
+- Fixed installer task exceptions not being reported by the final installation step ([#1734](https://github.com/revive-adserver/revive-adserver/pull/1734))
+- Fixed Zone API validation reporting errors for accepted types and failing to report invalid types ([#1732](https://github.com/revive-adserver/revive-adserver/pull/1732))
+- Fixed chained ads applying incorrect view and click tracking flags ([#1731](https://github.com/revive-adserver/revive-adserver/pull/1731))
+- Fixed `_enc` site-variable macros being HTML-escaped instead of URL-encoded ([#1730](https://github.com/revive-adserver/revive-adserver/pull/1730))
+- Fixed the orphan-image cleanup command deleting alternate images still referenced by banners ([#1729](https://github.com/revive-adserver/revive-adserver/pull/1729))
+- Fixed PostgreSQL monthly statistics condensation skipping daily aggregates ([#1727](https://github.com/revive-adserver/revive-adserver/pull/1727))
+- Fixed delivery log code generation when a plugin depends on another plugin that has its own dependencies ([#1724](https://github.com/revive-adserver/revive-adserver/pull/1724))
+- Fixed User Log zone and date filters returning incorrect results, and sorting and page-size preferences not being saved ([#1723](https://github.com/revive-adserver/revive-adserver/pull/1723))
+- Added missing translations to advertiser, campaign and banner lists ([#122](https://github.com/revive-adserver/revive-adserver/issues/122))
+- Fixed companion ad selection not recognizing a previously delivered companion campaign ([#1728](https://github.com/revive-adserver/revive-adserver/pull/1728))
+- The Advertisers list with "Hide inactive" loaded every banner of the account, which was slow and could exceed the memory limit with a large number of banners ([#1785](https://github.com/revive-adserver/revive-adserver/issues/1785))
+- Exposed signed impression logging URL validity in Banner Delivery Settings ([#1793](https://github.com/revive-adserver/revive-adserver/issues/1793))
+- Restored generated parameters for advanced statistics reports ([#1796](https://github.com/revive-adserver/revive-adserver/issues/1796))
+- Fixed ambiguous grouping in PostgreSQL zone and banner statistics queries, and error handling left suppressed by email-zone validation failures ([#1797](https://github.com/revive-adserver/revive-adserver/issues/1797))
+- Fixed admin interface layout for right-to-left languages ([#1798](https://github.com/revive-adserver/revive-adserver/issues/1798))
+- Standard Reports are no longer available when working as an administrator, as they could download an error page instead of the spreadsheet ([#1801](https://github.com/revive-adserver/revive-adserver/issues/1801))
+- Cleared the admin loading overlay when restoring a page from the browser back/forward cache ([#1800](https://github.com/revive-adserver/revive-adserver/issues/1800))
+- Restricted zone chaining to targets available to the current account ([#1706](https://github.com/revive-adserver/revive-adserver/issues/1706))
+- Cleared cached update information after a successful upgrade so the version check uses the upgraded version ([#1808](https://github.com/revive-adserver/revive-adserver/issues/1808))
+- Fixed PAN/Openads 2.0 upgrades skipping plugin installation and post-upgrade tasks, and failing to migrate the administrator's password hash when configuration is skipped ([#1814](https://github.com/revive-adserver/revive-adserver/issues/1814))
+
+### Added
+
+- Added XML-RPC methods to list banners linked to zones and zones linked to banners ([#339](https://github.com/revive-adserver/revive-adserver/pull/339)).
+- Added the disabled-by-default `security.allowLinkingExistingUsers` configuration option to allow managers to link existing users to other accounts and search all users in autocomplete. Enabling it is not recommended on shared instances ([#1765](https://github.com/revive-adserver/revive-adserver/issues/1765))
+- Added signed impression logging URLs with optional expiration through the `delivery.logUrlValidity` configuration setting ([#1687](https://github.com/revive-adserver/revive-adserver/issues/1687))
+
+### Improvements
+
+- Added a minimum release stability setting for update checks ([#1794](https://github.com/revive-adserver/revive-adserver/issues/1794))
+- Limited HTML5 ZIP import size and entry count ([#1795](https://github.com/revive-adserver/revive-adserver/issues/1795))
+- Rejected malformed hostnames in requests ([#1812](https://github.com/revive-adserver/revive-adserver/issues/1812))
+
+### Changed
+
+- **Backward compatibility:** Banner previews run JavaScript inside sandboxed frames, isolated from the administration interface. Creatives that require access to the surrounding page, browser storage or forms may behave differently in previews ([#346](https://github.com/revive-adserver/revive-adserver/issues/346))
+- **Backward compatibility:** The `ct0` parameter is ignored when it contains characters that are not safe in banner markup, such as quotes, spaces, `#`, `|` or braces. They need to be percent-encoded.
+- When banner previews are disabled, the banner pages and the campaign banner list show a "Show banner" link opening the preview popup instead.
+- Revive Adserver now requires at least PHP 8.2.35.
+- The `ftp` PHP extension is now required to store banner files via FTP.
+- Simplified character encoding conversion to use the required `intl` extension.
+- Replaced the legacy XML-RPC update check with a JSON API ([#1694](https://github.com/revive-adserver/revive-adserver/issues/1694)).
+- Removed unused ad categories and OpenX category metadata from affiliates and zones, completing the previously deferred database cleanup ([#1787](https://github.com/revive-adserver/revive-adserver/issues/1787)).
+
 ## [6.0.9] - 2026-11-11
 
 ### [Security fixes](https://www.revive-adserver.com/security/revive-sa-2026-004/)

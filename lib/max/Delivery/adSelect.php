@@ -395,9 +395,8 @@ function _getNextZone($zoneId, $arrZone)
 
     if (!empty($arrZone['chain']) && (str_starts_with($arrZone['chain'], 'zone:'))) {
         return (int) substr($arrZone['chain'], 5);
-    } else {
-        return $zoneId;
     }
+    return $zoneId;
 }
 
 
@@ -690,7 +689,8 @@ function _adSelect(&$aLinkedAdInfos, $context, $source, $richMedia, $companion, 
                 foreach ($aAds as $key => $ad) {
                     if ($ad['ecpm'] < $max_ecpm) {
                         continue;
-                    } elseif ($ad['ecpm'] > $max_ecpm) {
+                    }
+                    if ($ad['ecpm'] > $max_ecpm) {
                         $top_ecpms = [];
                         $max_ecpm = $ad['ecpm'];
                     }
@@ -993,8 +993,8 @@ function _adSelectCheckCriteria($aAd, $aContext, $source, $richMedia)
     if (   // Exclude richmedia banners if no alt image is specified
         $richMedia == false &&
         $aAd['alt_filename'] == '' &&
-        !($aAd['contenttype'] == 'jpeg' || $aAd['contenttype'] == 'gif' || $aAd['contenttype'] == 'png' || $aAd['contenttype'] == 'webp') &&
-        !($aAd['type'] == 'url' && $aAd['contenttype'] == '')
+        !(in_array($aAd['contenttype'], ['jpeg', 'gif', 'png', 'webp'])) &&
+        ($aAd['type'] != 'url' || $aAd['contenttype'] != '')
     ) {
         OX_Delivery_logMessage('No alt image specified for richmedia bannerid ' . $aAd['ad_id'], 7);
         return false;
@@ -1119,9 +1119,7 @@ function _adSelectBuildContext($aBanner, $context = [])
         //prepare information for check exists calls
         $data = [];
         foreach ($context as $c) {
-            if (!isset($data[current($c)][key($c)])) {
-                $data[current($c)][] = key($c);
-            }
+            $data[current($c)][key($c)] ??= true;
         }
         // This zone call has companion banners linked to it.
         // So pass into the next call that we would like a banner from this campaign
@@ -1130,9 +1128,7 @@ function _adSelectBuildContext($aBanner, $context = [])
             $value = 'companionid:' . $companionCampaign;
             if ($aBanner['placement_id'] == $companionCampaign) {
                 $context[] = ['==' => $value];
-                if (!isset($data[$value]['=='])) {
-                    $data[$value][] = '==';
-                }
+                $data[$value]['=='] ??= true;
             } elseif (!isset($data[$value]['=='])) {
                 // Did we previously deliver an ad from this campaign?
                 $context[] = ['!=' => $value];

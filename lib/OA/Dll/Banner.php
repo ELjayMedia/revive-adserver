@@ -40,6 +40,28 @@ class OA_Dll_Banner extends OA_Dll
      */
     public $oBackupImage;
 
+    public static function getAllowedStorageTypes(): array
+    {
+        $allowedBanners = $GLOBALS['_MAX']['CONF']['allowedBanners'];
+        $allowedBanners['txt'] = $allowedBanners['text'];
+        unset($allowedBanners['text']);
+
+        return array_keys(array_filter($allowedBanners));
+    }
+
+    /**
+     * Check banner storage configuration, allowing existing banners to retain their type.
+     */
+    public static function isStorageTypeAllowed($storageType, $currentStorageType = null): bool
+    {
+        if (!is_string($storageType) || $storageType === '') {
+            return false;
+        }
+
+        return $storageType === $currentStorageType
+            || in_array($storageType, self::getAllowedStorageTypes(), true);
+    }
+
     /**
      * This method sets BannerInfo from a data array.
      *
@@ -99,8 +121,6 @@ class OA_Dll_Banner extends OA_Dll
      */
     public function _validate(&$oBanner)
     {
-        $aConf = $GLOBALS['_MAX']['CONF'];
-
         // Clean up
         $this->oImage = null;
         $this->oBackupImage = null;
@@ -122,20 +142,10 @@ class OA_Dll_Banner extends OA_Dll
             return false;
         }
 
-        // Prepare list of allowed storage types from allowed banners list
-        $aAllowedBanners = $aConf['allowedBanners'];
-        $aAllowedBanners['txt'] = $aAllowedBanners['text'];
-        unset($aAllowedBanners['text']);
-        foreach ($aAllowedBanners as $type => $allowed) {
-            if (!$allowed) {
-                unset($aAllowedBanners[$type]);
-            }
-        }
-
         // Check that storage type is allowed
         if (!isset($oBanner->bannerId)) {
-            if (!isset($oBanner->storageType) || empty($aAllowedBanners[$oBanner->storageType])) {
-                $storageTypes = array_keys($aAllowedBanners);
+            if (!self::isStorageTypeAllowed($oBanner->storageType ?? null)) {
+                $storageTypes = self::getAllowedStorageTypes();
                 $this->raiseError('Field \'storageType\' must be one of the enum: ' . implode(', ', $storageTypes));
                 return false;
             }
@@ -204,15 +214,11 @@ class OA_Dll_Banner extends OA_Dll
      */
     public function checkStatisticsPermissions($bannerId)
     {
-        if (!$this->checkPermissions(
+        return $this->checkPermissions(
             [OA_ACCOUNT_ADMIN, OA_ACCOUNT_MANAGER, OA_ACCOUNT_ADVERTISER],
             'banners',
             $bannerId,
-        )) {
-            return false;
-        } else {
-            return true;
-        }
+        );
     }
 
     /**
@@ -315,9 +321,8 @@ class OA_Dll_Banner extends OA_Dll
                 $doBanner->update();
             }
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -352,10 +357,9 @@ class OA_Dll_Banner extends OA_Dll
 
         if ($result) {
             return true;
-        } else {
-            $this->raiseError('Unknown bannerId Error');
-            return false;
         }
+        $this->raiseError('Unknown bannerId Error');
+        return false;
     }
 
     /**
@@ -382,10 +386,9 @@ class OA_Dll_Banner extends OA_Dll
 
             $this->_setBannerDataFromArray($oBanner, $bannerData);
             return true;
-        } else {
-            $this->raiseError('Unknown bannerId Error');
-            return false;
         }
+        $this->raiseError('Unknown bannerId Error');
+        return false;
     }
 
 
@@ -411,10 +414,9 @@ class OA_Dll_Banner extends OA_Dll
             }
 
             return true;
-        } else {
-            $this->raiseError('Unknown bannerId Error');
-            return false;
         }
+        $this->raiseError('Unknown bannerId Error');
+        return false;
     }
 
     public function _validateTargeting($oTargeting)
@@ -497,10 +499,9 @@ class OA_Dll_Banner extends OA_Dll
             $doBanner->update();
 
             return true;
-        } else {
-            $this->raiseError('Unknown bannerId Error');
-            return false;
         }
+        $this->raiseError('Unknown bannerId Error');
+        return false;
     }
 
     /**
@@ -541,6 +542,41 @@ class OA_Dll_Banner extends OA_Dll
     }
 
     /**
+     * Returns the banners linked to a zone.
+     *
+     * @param int $zoneId
+     * @param array &$aBannerList
+     * @return boolean
+     */
+    public function getLinkedBannersByZone($zoneId, &$aBannerList)
+    {
+        $aBannerList = [];
+
+        if (empty($zoneId)) {
+            $this->checkIdExistence('zones', $zoneId);
+            return false;
+        }
+
+        if (!$this->checkPermissions(null, 'zones', $zoneId)) {
+            return false;
+        }
+
+        $doBanner = OA_Dal::factoryDO('banners');
+        $doAdZone = OA_Dal::factoryDO('ad_zone_assoc');
+        $doAdZone->zone_id = $zoneId;
+        $doBanner->joinAdd($doAdZone);
+        $doBanner->find();
+
+        while ($doBanner->fetch()) {
+            $oBanner = new OA_Dll_BannerInfo();
+            $this->_setBannerDataFromArray($oBanner, $doBanner->toArray());
+            $aBannerList[] = $oBanner;
+        }
+
+        return true;
+    }
+
+    /**
      * This method returns daily statistics for a banner for a specified period.
      *
      * @access public
@@ -572,9 +608,8 @@ class OA_Dll_Banner extends OA_Dll
             $rsStatisticsData = $dalBanner->getBannerDailyStatistics($bannerId, $oStartDate, $oEndDate, $localTZ);
 
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -609,9 +644,8 @@ class OA_Dll_Banner extends OA_Dll
             $rsStatisticsData = $dalBanner->getBannerHourlyStatistics($bannerId, $oStartDate, $oEndDate, $localTZ);
 
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -647,9 +681,8 @@ class OA_Dll_Banner extends OA_Dll
             $rsStatisticsData = $dalBanner->getBannerPublisherStatistics($bannerId, $oStartDate, $oEndDate, $localTZ);
 
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -687,8 +720,7 @@ class OA_Dll_Banner extends OA_Dll
             $rsStatisticsData = $dalBanner->getBannerZoneStatistics($bannerId, $oStartDate, $oEndDate, $localTZ);
 
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 }

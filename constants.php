@@ -24,7 +24,7 @@ require_once 'init-parse.php';
 function setupConstants()
 {
     // Define this version of Revive Adserver's constants
-    define('VERSION', '6.0.9');
+    define('VERSION', '6.1.0');
     define('PRODUCT_NAME', 'Revive Adserver');
     define('PRODUCT_URL', 'www.revive-adserver.com');
     define('PRODUCT_DOCSURL', 'http://documentation.revive-adserver.com');
@@ -87,7 +87,6 @@ function setupConstants()
     // Ad/Zone association link types
     define('MAX_AD_ZONE_LINK_DIRECT', 0);
     define('MAX_AD_ZONE_LINK_NORMAL', 1);
-    define('MAX_AD_ZONE_LINK_CATEGORY', 2);
 
     // URL construction constants
     define('MAX_URL_ADMIN', 0);
@@ -251,9 +250,7 @@ if (!function_exists('mergeConfigFiles')) {
     {
         foreach ($fakeConfig as $key => $value) {
             if (is_array($value)) {
-                if (!isset($realConfig[$key])) {
-                    $realConfig[$key] = [];
-                }
+                $realConfig[$key] ??= [];
                 $realConfig[$key] = mergeConfigFiles($realConfig[$key], $value);
             } elseif (isset($realConfig[$key]) && is_array($realConfig[$key])) {
                 $realConfig[$key][0] = $value;

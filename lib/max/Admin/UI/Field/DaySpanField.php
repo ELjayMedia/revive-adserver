@@ -40,9 +40,7 @@ class Admin_UI_DaySpanField extends Admin_UI_Field
         $aFieldSelectionNames = null,
     ) {
         parent::__construct();
-        if (is_null($aFieldSelectionNames)) {
-            $aFieldSelectionNames = $this->getDefaultSelectionNames();
-        }
+        $aFieldSelectionNames ??= $this->getDefaultSelectionNames();
         $this->_name = $name;
         $this->_fieldSelectionNames = $aFieldSelectionNames;
         $this->_value = new OA_Admin_DaySpan($fieldSelectionDefault);
@@ -205,11 +203,11 @@ class Admin_UI_DaySpanField extends Admin_UI_Field
 
         echo "
         </select>
-        <label for='{$this->_name}_start' style='margin-left: 1em'>{$GLOBALS['strFrom']}</label>
-        <input class='date' name='{$this->_name}_start' id='{$this->_name}_start' type='text' value='$startDateStr' tabindex='" . $this->_tabIndex++ . "' />
+        <label for='{$this->_name}_start' style='margin-inline-start: 1em'>{$GLOBALS['strFrom']}</label>
+        <input class='date' dir='ltr' name='{$this->_name}_start' id='{$this->_name}_start' type='text' value='$startDateStr' tabindex='" . $this->_tabIndex++ . "' />
         <input type='image' src='" . OX::assetPath() . "/images/icon-calendar.gif' id='{$this->_name}_start_button' align='absmiddle' border='0' tabindex='" . $this->_tabIndex++ . "' />
-        <label for='{$this->_name}_end' style='margin-left: 1em'> {$GLOBALS['strTo']}</label>
-        <input class='date' name='{$this->_name}_end' id='{$this->_name}_end' type='text' value='$endDateStr' tabindex='" . $this->_tabIndex++ . "' />
+        <label for='{$this->_name}_end' style='margin-inline-start: 1em'> {$GLOBALS['strTo']}</label>
+        <input class='date' dir='ltr' name='{$this->_name}_end' id='{$this->_name}_end' type='text' value='$endDateStr' tabindex='" . $this->_tabIndex++ . "' />
         <input type='image' src='" . OX::assetPath() . "/images/icon-calendar.gif' id='{$this->_name}_end_button' align='absmiddle' border='0' tabindex='" . $this->_tabIndex++ . "' />
         <script type='text/javascript'>
         <!--
@@ -276,7 +274,7 @@ class Admin_UI_DaySpanField extends Admin_UI_Field
         function {$this->_name}Reset()
         {
             document.getElementById('{$this->_name}_start').value = '$startDateStr';
-            document.getElementById('{$this->_name}_start').value = '$endDateStr';
+            document.getElementById('{$this->_name}_end').value = '$endDateStr';
             document.getElementById('{$this->_name}_preset').value = $presetValue;
         }
 

@@ -72,11 +72,10 @@ class OA_Dll_Zone extends OA_Dll
         $arType = [0, 1, 2, 3, 4];
 
         if (!isset($type) || in_array($type, $arType)) {
-            $this->raiseError("Zone type is wrong!");
             return true;
-        } else {
-            return false;
         }
+        $this->raiseError("Zone type is wrong!");
+        return false;
     }
 
     /**
@@ -150,12 +149,7 @@ class OA_Dll_Zone extends OA_Dll
      */
     public function _validateForStatistics($zoneId, $oStartDate, $oEndDate)
     {
-        if (!$this->checkIdExistence('zones', $zoneId) ||
-            !$this->checkDateOrder($oStartDate, $oEndDate)) {
-            return false;
-        } else {
-            return true;
-        }
+        return $this->checkIdExistence('zones', $zoneId) && $this->checkDateOrder($oStartDate, $oEndDate);
     }
 
     /**
@@ -169,11 +163,7 @@ class OA_Dll_Zone extends OA_Dll
      */
     public function checkStatisticsPermissions($zoneId)
     {
-        if (!$this->checkPermissions($this->aAllowTraffickerAndAbovePerm, 'zones', $zoneId)) {
-            return false;
-        } else {
-            return true;
-        }
+        return $this->checkPermissions($this->aAllowTraffickerAndAbovePerm, 'zones', $zoneId);
     }
 
     /**
@@ -253,9 +243,8 @@ class OA_Dll_Zone extends OA_Dll
                 $doZone->update();
             }
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -282,18 +271,16 @@ class OA_Dll_Zone extends OA_Dll
 
         if (!$this->checkIdExistence('zones', $zoneId)) {
             return false;
-        } else {
-            $doZone = OA_Dal::factoryDO('zones');
-            $doZone->zoneid = $zoneId;
-            $result = $doZone->delete();
         }
+        $doZone = OA_Dal::factoryDO('zones');
+        $doZone->zoneid = $zoneId;
+        $result = $doZone->delete();
 
         if ($result) {
             return true;
-        } else {
-            $this->raiseError('Unknown zoneId Error');
-            return false;
         }
+        $this->raiseError('Unknown zoneId Error');
+        return false;
     }
 
     /**
@@ -320,10 +307,9 @@ class OA_Dll_Zone extends OA_Dll
 
             $this->_setZoneDataFromArray($oZone, $zoneData);
             return true;
-        } else {
-            $this->raiseError('Unknown zoneId Error');
-            return false;
         }
+        $this->raiseError('Unknown zoneId Error');
+        return false;
     }
 
     /**
@@ -364,6 +350,41 @@ class OA_Dll_Zone extends OA_Dll
     }
 
     /**
+     * Returns the zones linked to a banner.
+     *
+     * @param int $bannerId
+     * @param array &$aZoneList
+     * @return boolean
+     */
+    public function getLinkedZonesByBannerId($bannerId, &$aZoneList)
+    {
+        $aZoneList = [];
+
+        if (empty($bannerId)) {
+            $this->checkIdExistence('banners', $bannerId);
+            return false;
+        }
+
+        if (!$this->checkPermissions(null, 'banners', $bannerId)) {
+            return false;
+        }
+
+        $doZone = OA_Dal::factoryDO('zones');
+        $doAdZone = OA_Dal::factoryDO('ad_zone_assoc');
+        $doAdZone->ad_id = $bannerId;
+        $doZone->joinAdd($doAdZone);
+        $doZone->find();
+
+        while ($doZone->fetch()) {
+            $oZone = new OA_Dll_ZoneInfo();
+            $this->_setZoneDataFromArray($oZone, $doZone->toArray());
+            $aZoneList[] = $oZone;
+        }
+
+        return true;
+    }
+
+    /**
      * This method returns daily statistics for a zone for a specified period.
      *
      * @access public
@@ -400,9 +421,8 @@ class OA_Dll_Zone extends OA_Dll
             );
 
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -442,9 +462,8 @@ class OA_Dll_Zone extends OA_Dll
             );
 
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -486,9 +505,8 @@ class OA_Dll_Zone extends OA_Dll
             );
 
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -531,9 +549,8 @@ class OA_Dll_Zone extends OA_Dll
             );
 
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -578,9 +595,8 @@ class OA_Dll_Zone extends OA_Dll
             );
 
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     /**
@@ -609,10 +625,9 @@ class OA_Dll_Zone extends OA_Dll
                     }
 
                     return true;
-                } else {
-                    // Already linked
-                    return true;
                 }
+                // Already linked
+                return true;
             }
         }
 
@@ -650,10 +665,9 @@ class OA_Dll_Zone extends OA_Dll
 
                     MAX_addLinkedAdsToZone($zoneId, $campaignId);
                     return true;
-                } else {
-                    // Already linked
-                    return true;
                 }
+                // Already linked
+                return true;
             }
         }
 
@@ -681,9 +695,8 @@ class OA_Dll_Zone extends OA_Dll
             if ($result === 0) {
                 $this->raiseError('Unknown link for zoneId and bannerId Error');
                 return false;
-            } else {
-                return $result;
             }
+            return $result;
         }
     }
 
@@ -707,9 +720,8 @@ class OA_Dll_Zone extends OA_Dll
             if ($result === 0) {
                 $this->raiseError('Unknown link for zoneId and campaignId Error');
                 return false;
-            } else {
-                return $result;
             }
+            return $result;
         }
 
         return false;
@@ -763,9 +775,8 @@ class OA_Dll_Zone extends OA_Dll
                 $buffer = $maxInvocation->generateInvocationCode($invocationTag, $aParams);
 
                 return $buffer;
-            } else {
-                $this->raiseError('Parameter codeType wrong');
             }
+            $this->raiseError('Parameter codeType wrong');
         }
 
         return false;

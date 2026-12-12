@@ -34,8 +34,6 @@ class Plugins_InvocationTagsOptions
         'absolute' => ['top' => '-', 'left' => '-'],
         'timeout' => '-',
         'windowoptions' => ['toolbars' => 0, 'location' => 0, 'menubar' => 0, 'status' => 0, 'resizable' => 0, 'scrollbars' => 0],
-        'xmlrpcproto' => 0,
-        'xmlrpctimeout' => '',
         'hostlanguage' => '',
         'cachebuster' => 1,
         'comments' => 0,
@@ -484,42 +482,6 @@ class Plugins_InvocationTagsOptions
      *
      * @return string    A string containing html for option
      */
-    public function xmlrpcproto()
-    {
-        $maxInvocation = &$this->maxInvocation;
-
-        $option = '';
-        $option .= "<tr><td width='30'>&nbsp;</td>";
-        $option .= "<td width='200'>" . $GLOBALS['strXmlRpcProtocol'] . "</td>";
-        $option .= "<td width='370'><input type='radio' name='xmlrpcproto' value='1'" . (isset($maxInvocation->xmlrpcproto) && $maxInvocation->xmlrpcproto != 0 ? ' checked' : '') . " tabindex='" . ($maxInvocation->tabindex++) . "'>&nbsp;" . $GLOBALS['strYes'] . "<br />";
-        $option .= "<input type='radio' name='xmlrpcproto' value='0'" . (!isset($maxInvocation->xmlrpcproto) || $maxInvocation->xmlrpcproto == 0 ? ' checked' : '') . " tabindex='" . ($maxInvocation->tabindex++) . "'>&nbsp;" . $GLOBALS['strNo'] . "</td>";
-        $option .= "</tr>";
-        $option .= "<tr><td width='30'><img src='" . OX::assetPath() . "/images/spacer.gif' height='5' width='100%'></td></tr>";
-        return $option;
-    }
-
-    /**
-     * Generate the HTML option
-     *
-     * @return string    A string containing html for option
-     */
-    public function xmlrpctimeout()
-    {
-        $maxInvocation = &$this->maxInvocation;
-
-        $option = '';
-        $option .= "<tr><td width='30'>&nbsp;</td>";
-        $option .= "<td width='200'>" . $GLOBALS['strXmlRpcTimeout'] . "</td><td width='370'>";
-        $option .= "<input class='flat' type='text' name='xmlrpctimeout' size='' value='" . ($maxInvocation->xmlrpctimeout ?? $this->defaultValues['xmlrpctimeout']) . "' style='width:175px;' tabindex='" . ($maxInvocation->tabindex++) . "'></td></tr>";
-        $option .= "<tr><td width='30'><img src='" . OX::assetPath() . "/images/spacer.gif' height='5' width='100%'></td></tr>";
-        return $option;
-    }
-
-    /**
-     * Generate the HTML option
-     *
-     * @return string    A string containing html for option
-     */
     public function hostlanguage()
     {
         global $tabindex;
@@ -538,7 +500,7 @@ class Plugins_InvocationTagsOptions
     public function cacheBuster()
     {
         $maxInvocation = $this->maxInvocation;
-        $cachebuster = (is_null($this->maxInvocation->cachebuster)) ? $this->defaultValues['cacheBuster'] : $this->maxInvocation->cachebuster;
+        $cachebuster = $this->maxInvocation->cachebuster ?? $this->defaultValues['cacheBuster'];
 
         $option = '';
         $option .= "
@@ -668,11 +630,7 @@ class Plugins_InvocationTagsOptions
                 'ISO-8859-1' => 'Western European (ISO-8859-1)',
                 'Windows-1252' => 'Western European (Windows-1252)',
             ];
-        } elseif (function_exists('utf8_encode')) { // No? Tough luck, that's what xml_encode/decode support
-            return [
-                'UTF-8' => 'Unicode (UTF-8)',
-                'ISO-8859-1' => 'Western European (ISO-8859-1)',
-            ];
         }
+        return [];
     }
 }

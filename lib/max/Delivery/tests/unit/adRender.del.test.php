@@ -10,6 +10,7 @@
 +---------------------------------------------------------------------------+
 */
 
+require_once MAX_PATH . '/lib/max/Delivery/common.php';
 require_once MAX_PATH . '/lib/max/Delivery/adRender.php';
 
 /**
@@ -21,6 +22,145 @@ require_once MAX_PATH . '/lib/max/Delivery/adRender.php';
  */
 class Test_DeliveryAdRender extends UnitTestCase
 {
+    public function testRefererMacroCannotInjectMarkupThroughRequestValues()
+    {
+        $logging = $GLOBALS['_MAX']['CONF']['logging']['adImpressions'];
+        $GLOBALS['_MAX']['CONF']['logging']['adImpressions'] = true;
+        try {
+            foreach (['source', 'target'] as $field) {
+                foreach (["'><img src=x onerror=alert(1)>", "'><script src=https://example.invalid/x.js></script>"] as $payload) {
+                    require MAX_PATH . '/lib/max/Delivery/tests/data/test_adRenderImage.php';
+                    $code = MAX_adRender($aBanner, 1, $field === 'source' ? '{referer}' : '', $field === 'target' ? '{referer}' : '', referer: $payload);
+                    $document = new DOMDocument();
+                    $document->loadHTML($code, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+                    $xpath = new DOMXPath($document);
+                    $this->assertEqual($xpath->query('//script | //*[@onerror]')->length, 0, $field . ': no executable markup');
+                    $this->assertEqual($xpath->query('//img')->length, 2, $field . ': only banner and beacon images');
+                    $this->assertEqual($aBanner['aMagicMacros']['{referer}'], $payload, 'Legacy referer macro remains unchanged');
+                    if ($field === 'source') {
+                        $beacon = $xpath->query('//img')->item(1);
+                        parse_str(explode('?', $beacon->getAttribute('src'), 2)[1], $query);
+                        $this->assertEqual($query[$GLOBALS['_MAX']['CONF']['var']['channel']], '{referer}', 'Beacon source remains literal');
+                        parse_str(explode('?', $aBanner['clickUrl'], 2)[1], $clickQuery);
+                        $this->assertEqual($clickQuery['source'], '{referer}', 'Click source remains literal');
+                    } else {
+                        $this->assertEqual($xpath->query('//a')->item(0)->getAttribute('target'), '{referer}', 'Target remains literal');
+                    }
+                }
+            }
+            require MAX_PATH . '/lib/max/Delivery/tests/data/test_adRenderImage.php';
+            MAX_adRender($aBanner, referer: 'https://example.invalid/?a=1&b=2');
+            $this->assertEqual($aBanner['aMagicMacros']['{referer}'], 'https://example.invalid/?a=1&b=2');
+        } finally {
+            $GLOBALS['_MAX']['CONF']['logging']['adImpressions'] = $logging;
+        }
+    }
+
+    public function testMacroReplacementDoesNotExpandReplacementValues()
+    {
+        $banner = ['aMagicMacros' => ['{source}' => '{referer}', '{referer}' => 'legacy referer']];
+        $this->assertEqual(_adRenderReplaceMagicMacros($banner, '{source} {referer}'), '{referer} legacy referer');
+        $banner['aMagicMacros'] = ['{source}' => '{foo}', '{foo}' => '{referer}', '{referer}' => 'legacy referer'];
+        $this->assertEqual(_adRenderReplaceMagicMacros($banner, '{source} {foo} {referer}'), '{foo} {referer} legacy referer');
+        $banner['aMagicMacros'] = ['{clickurl}' => 'default click', '{clickurl}https://example.invalid/' => 'custom click'];
+        $this->assertEqual(_adRenderReplaceMagicMacros($banner, '{clickurl}https://example.invalid/'), 'custom click');
+    }
+
+    public function testSourceTokensRemainLiteralInTrackingUrls()
+    {
+        $logging = $GLOBALS['_MAX']['CONF']['logging']['adImpressions'];
+        $GLOBALS['_MAX']['CONF']['logging']['adImpressions'] = true;
+        try {
+            foreach (['{referer}', '{random}', '{source}', '{target}', '{not_a_macro}'] as $literalSource) {
+                require MAX_PATH . '/lib/max/Delivery/tests/data/test_adRenderImage.php';
+                $code = MAX_adRender($aBanner, 1, $literalSource, referer: 'https://example.invalid/');
+                $document = new DOMDocument();
+                $document->loadHTML($code, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+                $beacon = $document->getElementsByTagName('img')->item(1);
+                parse_str(explode('?', $beacon->getAttribute('src'), 2)[1], $query);
+                $this->assertEqual($query[$GLOBALS['_MAX']['CONF']['var']['channel']], $literalSource);
+                parse_str(explode('?', $aBanner['clickUrl'], 2)[1], $clickQuery);
+                $this->assertEqual($clickQuery['source'], $literalSource);
+            }
+        } finally {
+            $GLOBALS['_MAX']['CONF']['logging']['adImpressions'] = $logging;
+        }
+    }
+
+    public function testClickMacrosRetainDestinationsAndSignatures()
+    {
+        $hadFoo = array_key_exists('foo', $_REQUEST);
+        $previousFoo = $_REQUEST['foo'] ?? null;
+        $_REQUEST['foo'] = 'a b&c';
+        try {
+            foreach (['', '_enc', '_html'] as $suffix) {
+                foreach (['', 'https://tracker.invalid/?redirect='] as $tracker) {
+                    foreach (['https://destination.invalid/?id={bannerid}&tag={foo_enc}', '//destination.invalid/?id={bannerid}&tag={foo_enc}'] as $destination) {
+                        require MAX_PATH . '/lib/max/Delivery/tests/data/test_adRenderImage.php';
+                        $aBanner['prepend'] = '<a id="custom" href="{clickurl' . $suffix . '}' . $destination . '">Custom</a>';
+                        $aBanner['url'] = 'https://default.invalid/?id={bannerid}&tag={foo_enc}';
+                        MAX_adRender($aBanner, 1, 'literal source', ct0: $tracker);
+                        $macro = '{clickurl' . $suffix . '}' . $destination;
+                        $url = $aBanner['aMagicMacros'][$macro];
+                        if ($suffix === '_enc') {
+                            $url = urldecode($url);
+                        } elseif ($suffix === '_html') {
+                            $url = htmlspecialchars_decode($url, ENT_QUOTES);
+                        }
+                        foreach ([$url => 'https://destination.invalid/?id=7&tag=a+b%26c', $aBanner['clickUrl'] => 'https://default.invalid/?id=7&tag=a+b%26c'] as $clickUrl => $expectedDestination) {
+                            if ($tracker !== '') {
+                                $this->assertTrue(str_starts_with($clickUrl, $tracker));
+                                $clickUrl = urldecode(substr($clickUrl, strlen($tracker)));
+                            }
+                            parse_str(explode('?', $clickUrl, 2)[1], $query);
+                            $conf = $GLOBALS['_MAX']['CONF'];
+                            $this->assertEqual($query[$conf['var']['dest']], $expectedDestination);
+                            $this->assertEqual($query[$conf['var']['signature']], OX_Delivery_Common_getSignature([7, 1], $expectedDestination));
+                        }
+                    }
+                }
+            }
+        } finally {
+            if ($hadFoo) {
+                $_REQUEST['foo'] = $previousFoo;
+            } else {
+                unset($_REQUEST['foo']);
+            }
+        }
+    }
+
+    public function testHtmlBannerClickAndLogMacros()
+    {
+        foreach (['', '_enc', '_html'] as $suffix) {
+            require MAX_PATH . '/lib/max/Delivery/tests/data/test_adRenderImage.php';
+            $aBanner['type'] = 'html';
+            $aBanner['contenttype'] = '';
+            $aBanner['htmltemplate'] = $aBanner['htmlcache'] = '<a id="click" href="{clickurl' . $suffix . '}">Click</a><img id="log" src="{logurl' . $suffix . '}">';
+            $aBanner['url'] = 'https://destination.invalid/?banner={bannerid}';
+            $code = MAX_adRender($aBanner, 1, '{referer}', referer: 'https://publisher.invalid/');
+            $document = new DOMDocument();
+            $document->loadHTML($code, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new DOMXPath($document);
+            $clickUrl = $xpath->query('//a[@id="click"]')->item(0)->getAttribute('href');
+            $logUrl = $xpath->query('//img[@id="log"]')->item(0)->getAttribute('src');
+            if ($suffix === '_enc') {
+                $clickUrl = urldecode($clickUrl);
+                $logUrl = urldecode($logUrl);
+            }
+            $this->assertFalse(str_contains($clickUrl, '{clickurl'));
+            $this->assertFalse(str_contains($logUrl, '{logurl'));
+            $this->assertFalse(str_contains($logUrl, '{random}'), 'Log URL cache buster is resolved before substitution');
+            parse_str(explode('?', $clickUrl, 2)[1], $clickQuery);
+            parse_str(explode('?', $logUrl, 2)[1], $logQuery);
+            $conf = $GLOBALS['_MAX']['CONF'];
+            $destination = 'https://destination.invalid/?banner=7';
+            $this->assertEqual($clickQuery[$conf['var']['dest']], $destination);
+            $this->assertEqual($clickQuery[$conf['var']['signature']], OX_Delivery_Common_getSignature([7, 1], $destination));
+            $this->assertEqual($logQuery[$conf['var']['signature']], OX_Delivery_Common_getSignature(['lg', 7, 1], $logQuery[$conf['var']['timestamp']] ?? ''));
+            $this->assertEqual($logQuery[$conf['var']['channel']], '{referer}', 'Source remains literal inside HTML-banner log URLs');
+        }
+    }
+
     /**
      * TODO: need data
      *
@@ -58,6 +198,25 @@ class Test_DeliveryAdRender extends UnitTestCase
         $return = MAX_adRender($aBanner);
 
         $this->assertPattern('#foo%3Dbar#', $aBanner['clickUrl']);
+    }
+
+    public function test_MAX_adRender_siteVariableEncoding()
+    {
+        require MAX_PATH . '/lib/max/Delivery/tests/data/test_adRenderImage.php';
+
+        $hadFoo = array_key_exists('foo', $_REQUEST);
+        $previousFoo = $_REQUEST['foo'] ?? null;
+        $aBanner['url'] .= '/?foo={foo}&encoded={foo_enc}';
+        $_REQUEST['foo'] = 'a b&c';
+        MAX_adRender($aBanner);
+
+        $this->assertEqual($aBanner['aMagicMacros']['{foo}'], 'a b&amp;c');
+        $this->assertEqual($aBanner['aMagicMacros']['{foo_enc}'], 'a+b%26c');
+        if ($hadFoo) {
+            $_REQUEST['foo'] = $previousFoo;
+        } else {
+            unset($_REQUEST['foo']);
+        }
     }
 
     /**
@@ -202,7 +361,126 @@ class Test_DeliveryAdRender extends UnitTestCase
         $amp = '&amp;';
         $return = _adRenderBuildLogURL($aBanner, $zoneId, $source, $loc, $referer, $amp);
         $expect = "http://" . $GLOBALS['_MAX']['CONF']['webpath']['delivery'] . "/lg.php?bannerid=9999&amp;campaignid=111&amp;zoneid=1&amp;source=test&amp;loc=http%3A%2F%2Fwww.example.com%2Fpage.php%3Fname%3Dvalue&amp;referer=http%3A%2F%2Fwww.example.com%2Freferer.php%3Fname%3Dvalue&amp;cb={random}";
-        $this->assertEqual($return, $expect);
+        $this->assertTrue(str_starts_with($return, $expect . '&amp;'));
+        parse_str(str_replace('&amp;', '&', explode('?', $return, 2)[1]), $params);
+        $previousGet = $_GET;
+        $_GET = $params;
+        $conf = $GLOBALS['_MAX']['CONF'];
+        $this->assertTrue(OX_Delivery_Common_checkLogSignature($params[$conf['var']['adId']], $params[$conf['var']['zoneId']]));
+        $_GET = $previousGet;
+    }
+
+    public function test_adRenderBuildLogURLWithSignature()
+    {
+        $conf = &$GLOBALS['_MAX']['CONF'];
+        $previousSecret = $conf['delivery']['secret'] ?? null;
+        $previousValidity = $conf['delivery']['logUrlValidity'] ?? null;
+        $previousNow = $GLOBALS['_MAX']['NOW'] ?? null;
+        $previousGet = $_GET;
+        $check = static function (array $params) use (&$conf): bool {
+            $_GET = $params;
+            return OX_Delivery_Common_checkLogSignature($params[$conf['var']['adId']], $params[$conf['var']['zoneId']]);
+        };
+        $conf['delivery']['secret'] = base64_encode('test-delivery-secret');
+        $conf['delivery']['logUrlValidity'] = 0;
+        $GLOBALS['_MAX']['NOW'] = 1600000000;
+
+        foreach (['&', '&amp;'] as $amp) {
+            $url = _adRenderBuildLogURL([
+                'ad_id' => 123,
+                'placement_id' => 456,
+            ], 789, '', '', '', $amp);
+            parse_str(str_replace('&amp;', '&', explode('?', $url, 2)[1]), $params);
+
+            $this->assertFalse(isset($params[$conf['var']['timestamp']]));
+            $this->assertTrue($check($params));
+            $changed = $params;
+            $changed[$conf['var']['creativeId']] = '1';
+            $this->assertTrue($check($changed));
+            $GLOBALS['_MAX']['NOW'] += 3600;
+            $this->assertTrue($check($params));
+            $GLOBALS['_MAX']['NOW'] = 1600000000;
+        }
+
+        $conf['delivery']['logUrlValidity'] = 60;
+        $url = _adRenderBuildLogURL(['ad_id' => 123, 'placement_id' => 456], 789, '', '', '', '&');
+        parse_str(explode('?', $url, 2)[1], $params);
+        $this->assertEqual($params[$conf['var']['timestamp']], '1600000000');
+        $this->assertTrue($check($params));
+        $this->assertFalse(hash_equals(
+            $params[$conf['var']['signature']],
+            OX_Delivery_Common_getSignature([123, 789], $params[$conf['var']['timestamp']]),
+        ));
+        $GLOBALS['_MAX']['NOW'] += 61;
+        $this->assertFalse($check($params));
+
+        $_GET = $previousGet;
+        $conf['delivery']['secret'] = $previousSecret;
+        if ($previousValidity === null) {
+            unset($conf['delivery']['logUrlValidity']);
+        } else {
+            $conf['delivery']['logUrlValidity'] = $previousValidity;
+        }
+        if ($previousNow === null) {
+            unset($GLOBALS['_MAX']['NOW']);
+        } else {
+            $GLOBALS['_MAX']['NOW'] = $previousNow;
+        }
+    }
+
+    public function test_adRenderBuildChainedTrackingFlags()
+    {
+        $hadChain = array_key_exists('adChain', $GLOBALS['_MAX']);
+        $previousChain = $GLOBALS['_MAX']['adChain'] ?? null;
+        $previousDelimiter = $GLOBALS['_MAX']['MAX_DELIVERY_MULTIPLE_DELIMITER'] ?? null;
+        $GLOBALS['_MAX']['MAX_DELIVERY_MULTIPLE_DELIMITER'] = '|';
+        $GLOBALS['_MAX']['adChain'] = [
+            [
+                'ad_id' => 200, 'bannerid' => 200, 'placement_id' => 20, 'zoneid' => 2,
+                'block_ad' => '', 'cap_ad' => '', 'session_cap_ad' => '',
+                'block_campaign' => '', 'cap_campaign' => '', 'session_cap_campaign' => '',
+                'block_zone' => '', 'cap_zone' => '', 'session_cap_zone' => '',
+                'viewwindow' => false, 'tracker_status' => true, 'clickwindow' => false,
+            ],
+            [
+                'ad_id' => 300, 'bannerid' => 300, 'placement_id' => 30, 'zoneid' => 3,
+                'block_ad' => '', 'cap_ad' => '', 'session_cap_ad' => '',
+                'block_campaign' => '', 'cap_campaign' => '', 'session_cap_campaign' => '',
+                'block_zone' => '', 'cap_zone' => '', 'session_cap_zone' => '',
+                'viewwindow' => true, 'tracker_status' => true, 'clickwindow' => true,
+            ],
+        ];
+
+        $banner = [
+            'ad_id' => 100, 'bannerid' => 100, 'placement_id' => 10, 'url' => 'https://example.test/',
+            'block_ad' => '', 'cap_ad' => '', 'session_cap_ad' => '',
+            'block_campaign' => '', 'cap_campaign' => '', 'session_cap_campaign' => '',
+            'block_zone' => '', 'cap_zone' => '', 'session_cap_zone' => '',
+            'viewwindow' => true, 'tracker_status' => true, 'clickwindow' => true,
+        ];
+
+        $logUrl = _adRenderBuildLogURL($banner, 1, '', '', '', '&');
+        $this->assertPattern('/' . preg_quote($GLOBALS['_MAX']['CONF']['var']['lastView'] . '=1|0|1', '/') . '/', $logUrl);
+
+        $clickBanner = $banner;
+        unset($clickBanner['url']);
+        $clickQuery = _adRenderBuildClickQueryString($clickBanner, 1);
+        parse_str($clickQuery, $clickParams);
+        $this->assertEqual($clickParams[$GLOBALS['_MAX']['CONF']['var']['lastClick']], '1|0|1');
+
+        $params = _adRenderBuildParams($banner, 1);
+        $this->assertPattern('/__' . preg_quote($GLOBALS['_MAX']['CONF']['var']['lastClick'], '/') . '=1\|0\|1/', $params);
+
+        if ($hadChain) {
+            $GLOBALS['_MAX']['adChain'] = $previousChain;
+        } else {
+            unset($GLOBALS['_MAX']['adChain']);
+        }
+        if ($previousDelimiter === null) {
+            unset($GLOBALS['_MAX']['MAX_DELIVERY_MULTIPLE_DELIMITER']);
+        } else {
+            $GLOBALS['_MAX']['MAX_DELIVERY_MULTIPLE_DELIMITER'] = $previousDelimiter;
+        }
     }
 
     /**
