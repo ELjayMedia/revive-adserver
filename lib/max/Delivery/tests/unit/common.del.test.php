@@ -20,6 +20,43 @@ require_once MAX_PATH . '/lib/max/Delivery/common.php';
  */
 class Test_DeliveryCommon extends UnitTestCase
 {
+    public function testConvertEncoding()
+    {
+        $this->assertIdentical("\xE9", MAX_commonConvertEncoding("\xC3\xA9", 'ISO-8859-1'));
+        $this->assertIdentical("\xC3\xA9", MAX_commonConvertEncoding("\xE9", 'UTF-8', 'ISO-8859-1'));
+        $this->assertIdentical('0', MAX_commonConvertEncoding('0', 'ISO-8859-1'));
+        $this->assertIdentical('0', MAX_commonConvertEncoding("\x30\x00", 'UTF-8', 'UTF-16LE'));
+        $this->assertIdentical('', MAX_commonConvertEncoding('', 'ISO-8859-1'));
+    }
+
+    public function testConvertEncodingReturnsOriginalContentOnFailure()
+    {
+        $this->expectError();
+        $this->assertIdentical('unchanged', MAX_commonConvertEncoding('unchanged', 'invalid-encoding'));
+    }
+
+    public function testConvertEncodingPreservesNestedArrayKeys()
+    {
+        $content = ['text' => "\xC3\xA9", 5 => ['nested' => "\xC3\xA9", 'empty' => '']];
+        $expected = ['text' => "\xE9", 5 => ['nested' => "\xE9", 'empty' => '']];
+        $this->assertIdentical($expected, MAX_commonConvertEncoding($content, 'ISO-8859-1'));
+    }
+
+    public function testConvertEncodingSkipsUnnecessaryConversions()
+    {
+        $content = ['text' => "\xC3\xA9"];
+        $this->assertIdentical($content, MAX_commonConvertEncoding($content, 'UTF-8'));
+        $this->assertIdentical($content, MAX_commonConvertEncoding($content, ''));
+    }
+
+    public function testConvertEncodingUsesWindowsAliasesInBothDirections()
+    {
+        foreach (['windows-1251' => ["\xC0", "\xD0\x90"], 'windows-1255' => ["\xE0", "\xD7\x90"]] as $encoding => [$encoded, $utf8]) {
+            $this->assertIdentical($utf8, MAX_commonConvertEncoding($encoded, 'UTF-8', $encoding));
+            $this->assertIdentical($encoded, MAX_commonConvertEncoding($utf8, $encoding));
+        }
+    }
+
     /** @var int */
     public $original_server_port;
 
@@ -69,6 +106,7 @@ class Test_DeliveryCommon extends UnitTestCase
         $url = MAX_commonGetDeliveryUrl('test.html');
         $this->assertEqual($url, 'https://secure.maxstore.net:4430/www/delivery/test.html', "A non-standard port number should be explicitly provided in delivery URLs. %s");
         unset($_SERVER['HTTPS']);
+        unset($GLOBALS['_MAX']['SSL_REQUEST']);
     }
 
     /**
@@ -305,6 +343,52 @@ class Test_DeliveryCommon extends UnitTestCase
         $this->assertEqual($GLOBALS['target'], '_self');
         $this->assertEqual($GLOBALS['charset'], 'LATIN-1');
 
+        foreach (['_blank', '_self', '_parent', '_top', 'Frame_123', 'FRAME', '0', '{referer}', 'frame-name', 'frame.name', "frame\n", "frame\r", "frame\t", '<script>', ['frame']] as $requestedTarget) {
+            $this->_unsetMAXGlobals();
+            $GLOBALS['target'] = $requestedTarget;
+            MAX_commonInitVariables();
+            $expected = in_array($requestedTarget, ['_blank', '_self', '_parent', '_top', 'Frame_123', 'FRAME', '0'], true) ? $requestedTarget : '';
+            $this->assertIdentical($GLOBALS['target'], $expected, 'Only ASCII letters, digits and underscores are accepted in target');
+        }
+
+        $get = $_GET;
+        $validCt0 = [
+            'https://tracker.example/?redirect=',
+            'http://tracker.example:8080/c?a=1&b=2&u=',
+            'https://tracker_1.example/c/',
+            'https://ad.doubleclick.net/clk;123;456;a?https%3a%2f%2fexample.com%2f%3f',
+            'https://adclick.g.doubleclick.net/pcs/click?xai=AKAOjst_x-Y&sig=Cg0Ar&fbs_aeid=[gw_fbsaeid]&urlfix=1&adurl=',
+        ];
+        $invalidCt0 = [
+            '',
+            'foo',
+            '//t.example/',
+            'javascript://t.example/%0aalert(1)',
+            'https://',
+            ' https://t.example/',
+            "https://t.example/\n",
+            "https://t.example/\xe9",
+            'https://t.example/a b',
+            'https://t.example/"><script>alert(1)</script>',
+            "https://t.example/');alert(1)//",
+            'https://t.example/`${alert(1)}`',
+            'https://t.example/\\";alert(1)//',
+            'https://t.example/&#39;);alert(1)//',
+            'https://t.example/&#x27);alert(1)//',
+            'https://t.example/&apos;);alert(1)//',
+            'https://t.example/&quot);alert(1)//',
+            'https://t.example/{referer}',
+            ['https://t.example/'],
+        ];
+        foreach ([...$validCt0, ...$invalidCt0] as $requestedCt0) {
+            $this->_unsetMAXGlobals();
+            $_GET['ct0'] = $requestedCt0;
+            MAX_commonInitVariables();
+            $expected = in_array($requestedCt0, $validCt0, true) ? $requestedCt0 : '';
+            $this->assertIdentical($GLOBALS['ct0'], $expected, 'Only HTTP(S) URLs which cannot break out of the banner markup are accepted in ct0');
+        }
+        $_GET = $get;
+
         // Test 7 : withtext and withText fields (numeric 0 or 1)
         $this->_unsetMAXGlobals();
         global $context, $source, $target, $withText, $withtext, $ct0, $what, $loc, $referer, $zoneid, $campaignid, $bannerid, $clientid, $charset;
@@ -361,26 +445,50 @@ class Test_DeliveryCommon extends UnitTestCase
 
     public function test_OX_Delivery_Common_checkClickSignature_noTimestamp()
     {
+        $previousGet = $_GET;
+        $_GET = [];
         $this->assertFalse(OX_Delivery_Common_checkClickSignature(0, 0, ''));
 
         // Valid destination and signature
-        $_REQUEST['sig'] = OX_Delivery_Common_getClickSignature(1, 1, 'http://example.com/');
+        $_GET['sig'] = OX_Delivery_Common_getSignature([1, 1], 'http://example.com/');
         $this->assertTrue(OX_Delivery_Common_checkClickSignature(1, 1, 'http://example.com/'));
 
         // Tamper with IDs or destination
         $this->assertFalse(OX_Delivery_Common_checkClickSignature(1, 1, 'http://example.com/foo.html'));
         $this->assertFalse(OX_Delivery_Common_checkClickSignature(1, 2, 'http://example.com/'));
         $this->assertFalse(OX_Delivery_Common_checkClickSignature(2, 1, 'http://example.com/'));
+
+        $_GET['sig'] = ['invalid'];
+        $this->assertFalse(OX_Delivery_Common_checkClickSignature(1, 1, 'http://example.com/'));
+        $_GET = $previousGet;
+    }
+
+    public function test_OX_Delivery_Common_getSignature_requiresSecret()
+    {
+        $conf = &$GLOBALS['_MAX']['CONF'];
+        $previousSecret = $conf['delivery']['secret'];
+        $conf['delivery']['secret'] = '';
+
+        try {
+            OX_Delivery_Common_getSignature([1, 1], 'test');
+            $this->fail('Expected an exception for an empty delivery secret');
+        } catch (InvalidArgumentException $e) {
+            $this->assertEqual($e->getMessage(), 'Empty delivery secret');
+        } finally {
+            $conf['delivery']['secret'] = $previousSecret;
+        }
     }
 
     public function test_OX_Delivery_Common_checkClickSignature_withTimestamp()
     {
+        $previousGet = $_GET;
+        $_GET = [];
         // Set Now
         $GLOBALS['_MAX']['NOW'] = gmmktime(10, 50, 0, 2, 25, 2021);
 
         // Sign with no URL, hence using the current time
-        $_REQUEST['ts'] = (string) MAX_commonGetTimeNow();
-        $_REQUEST['sig'] = OX_Delivery_Common_getClickSignature(1, 1, $_REQUEST['ts']);
+        $_GET['ts'] = (string) MAX_commonGetTimeNow();
+        $_GET['sig'] = OX_Delivery_Common_getSignature([1, 1], $_GET['ts']);
 
         // Advance the wall clock
         $GLOBALS['_MAX']['NOW'] += 30;
@@ -410,11 +518,90 @@ class Test_DeliveryCommon extends UnitTestCase
         $this->assertFalse(OX_Delivery_Common_checkClickSignature(2, 1, 'http://example.com/'));
 
         // Or maybe the timestamp
-        $_REQUEST['ts'] = $GLOBALS['_MAX']['NOW'] - 15;
+        $_GET['ts'] = $GLOBALS['_MAX']['NOW'] - 15;
         $this->assertFalse(OX_Delivery_Common_checkClickSignature(1, 1, 'http://example.com/foobar.html'));
 
         // Cleanup
+        $_GET = $previousGet;
         unset($GLOBALS['_MAX']['NOW']);
+    }
+
+    public function test_OX_Delivery_Common_checkLogSignature()
+    {
+        $conf = &$GLOBALS['_MAX']['CONF'];
+        $previousValidity = $conf['delivery']['logUrlValidity'] ?? null;
+        $previousNow = $GLOBALS['_MAX']['NOW'] ?? null;
+        $previousGet = $_GET;
+        $check = static function (array $params) use (&$conf): bool {
+            $_GET = $params;
+            return OX_Delivery_Common_checkLogSignature(
+                $params[$conf['var']['adId']] ?? null,
+                $params[$conf['var']['zoneId']] ?? null,
+            );
+        };
+        $conf['delivery']['logUrlValidity'] = 60;
+        $GLOBALS['_MAX']['NOW'] = 1600000000;
+        $params = [
+            $conf['var']['adId'] => '12|34',
+            $conf['var']['zoneId'] => '9|10',
+            $conf['var']['creativeId'] => '5|6',
+            $conf['var']['timestamp'] => (string) $GLOBALS['_MAX']['NOW'],
+        ];
+        $params[$conf['var']['signature']] = OX_Delivery_Common_getSignature(['lg', '12|34', '9|10'], $params[$conf['var']['timestamp']]);
+
+        $this->assertTrue($check($params));
+        $GLOBALS['_MAX']['NOW'] += 60;
+        $this->assertTrue($check($params));
+        $GLOBALS['_MAX']['NOW']++;
+        $this->assertFalse($check($params));
+
+        $GLOBALS['_MAX']['NOW'] = 1600000000;
+        $changed = $params;
+        $changed[$conf['var']['adId']] = '12|35';
+        $this->assertFalse($check($changed));
+        $changed[$conf['var']['adId']] = ['12', '34'];
+        $this->assertFalse($check($changed));
+        $changed = $params;
+        $changed[$conf['var']['zoneId']] = ['9', '10'];
+        $this->assertFalse($check($changed));
+        $changed = $params;
+        $changed[$conf['var']['creativeId']] = '5|7';
+        $this->assertTrue($check($changed));
+        $changed = $params;
+        $changed[$conf['var']['timestamp']] = '1600000001';
+        $this->assertFalse($check($changed));
+        $changed = $params;
+        unset($changed[$conf['var']['signature']]);
+        $this->assertFalse($check($changed));
+        $changed = $params;
+        unset($changed[$conf['var']['timestamp']]);
+        $this->assertFalse($check($changed));
+        $changed[$conf['var']['signature']] = OX_Delivery_Common_getSignature(['lg', '12|34', '9|10'], '');
+        // A URL without a timestamp remains valid if expiry is enabled later.
+        $this->assertTrue($check($changed));
+
+        $GLOBALS['_MAX']['NOW']--;
+        $this->assertFalse($check($params));
+        $conf['delivery']['logUrlValidity'] = 0;
+        unset($params[$conf['var']['timestamp']]);
+        $params[$conf['var']['signature']] = OX_Delivery_Common_getSignature(['lg', '12|34', '9|10'], '');
+        $GLOBALS['_MAX']['NOW'] += 3600;
+        $this->assertTrue($check($params));
+        $this->assertFalse($check([]));
+        $changed = $params;
+        $changed[$conf['var']['zoneId']] = '9|11';
+        $this->assertFalse($check($changed));
+        $_GET = $previousGet;
+        if ($previousValidity === null) {
+            unset($conf['delivery']['logUrlValidity']);
+        } else {
+            $conf['delivery']['logUrlValidity'] = $previousValidity;
+        }
+        if ($previousNow === null) {
+            unset($GLOBALS['_MAX']['NOW']);
+        } else {
+            $GLOBALS['_MAX']['NOW'] = $previousNow;
+        }
     }
 
     public function test_OX_Delivery_Common_sendPreconnectHeaders()
@@ -448,5 +635,6 @@ class Test_DeliveryCommon extends UnitTestCase
             'Link: cdn.example.com; rel=dns-prefetch',
         ]);
         $GLOBALS['_HEADERS'] = [];
+        $GLOBALS['_MAX']['SSL_REQUEST'] = false;
     }
 }

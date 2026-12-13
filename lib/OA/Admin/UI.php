@@ -18,6 +18,7 @@ require_once MAX_PATH . '/lib/OA/Admin/Menu/CompoundChecker.php';
 require_once MAX_PATH . '/lib/OA/Admin/UI/model/PageHeaderModel.php';
 require_once MAX_PATH . '/lib/OA/Admin/UI/NotificationManager.php';
 require_once MAX_PATH . '/lib/OA/Admin/UI/AccountSwitch.php';
+require_once MAX_PATH . '/lib/max/language/Loader.php';
 require_once MAX_PATH . '/lib/OX/Admin/UI/Hooks.php';
 require_once MAX_PATH . '/www/admin/assets/minify-init.php';
 
@@ -89,9 +90,7 @@ class OA_Admin_UI
      */
     public static function getInstance()
     {
-        if (null === self::$_instance) {
-            self::$_instance = new self();
-        }
+        self::$_instance ??= new self();
 
         return self::$_instance;
     }
@@ -176,7 +175,7 @@ class OA_Admin_UI
         $aLeftMenuSubNav = [];
         $aSectionNav = [];
 
-        if ($ID !== phpAds_Login && $ID !== phpAds_Error && $ID !== phpAds_PasswordRecovery) {
+        if (!in_array($ID, [phpAds_Login, phpAds_Error, phpAds_PasswordRecovery, phpAds_UIDisabled], true)) {
             // Get system navigation
             $oMenu = OA_Admin_Menu::singleton();
             // Update page title
@@ -211,9 +210,9 @@ class OA_Admin_UI
                     'filename' => 'index.php',
                     'selected' => true,
                 ];
-            } elseif ($ID == phpAds_Error) {
+            } elseif ($ID == phpAds_Error || $ID == phpAds_UIDisabled) {
                 $aMainNav[] = [
-                    'title' => $GLOBALS['strErrorOccurred'],
+                    'title' => $ID == phpAds_UIDisabled ? $GLOBALS['strMaintenance'] : $GLOBALS['strErrorOccurred'],
                     'filename' => 'index.php',
                     'selected' => true,
                 ];
@@ -327,12 +326,10 @@ class OA_Admin_UI
 
     public static function getID($ID)
     {
-        $id = $ID;
-
-        if (is_null($ID) || (($ID !== phpAds_Login && $ID !== phpAds_Error && $ID !== phpAds_PasswordRecovery && basename($_SERVER['SCRIPT_NAME']) != 'stats.php') && (preg_match('#^\d(\.\d)*$#', $ID)))) {
-            $id = basename(substr($_SERVER['SCRIPT_NAME'], 0, strrpos($_SERVER['SCRIPT_NAME'], '.')));
+        if (is_null($ID) || ((!in_array($ID, [phpAds_Login, phpAds_Error, phpAds_PasswordRecovery, phpAds_UIDisabled], true) && basename($_SERVER['SCRIPT_NAME']) != 'stats.php') && (preg_match('#^\d(\.\d)*$#', $ID)))) {
+            return basename(substr($_SERVER['SCRIPT_NAME'], 0, strrpos($_SERVER['SCRIPT_NAME'], '.')));
         }
-        return $id;
+        return $ID;
     }
 
 
@@ -362,7 +359,7 @@ class OA_Admin_UI
     public static function showUIDisabledScreen()
     {
         $ui = self::getInstance();
-        $ui->showHeader(phpAds_Error);
+        $ui->showHeader(phpAds_UIDisabled);
 
         $oTpl = new OA_Admin_Template('ui-disabled.html');
         $oTpl->display();
@@ -415,14 +412,11 @@ class OA_Admin_UI
         if (!empty($aConf['headerBackgroundColor'])) {
             $this->oTpl->assign('headerBackgroundColor', $aConf['headerBackgroundColor']);
         }
-        if (!empty($aConf['headerActiveTabColor'])) {
-            $this->oTpl->assign('headerActiveTabColor', $aConf['headerActiveTabColor']);
-        }
         if (!empty($aConf['headerTextColor'])) {
             $this->oTpl->assign('headerTextColor', $aConf['headerTextColor']);
         }
         if (!empty($aConf['headerForegroundColor']) || !empty($aConf['headerBackgroundColor'])
-            || !empty($aConf['headerActiveTabColor']) || !empty($aConf['headerTextColor'])) {
+            || !empty($aConf['headerTextColor'])) {
             $this->oTpl->assign('customBranding', true);
         }
         $this->oTpl->assign('productName', PRODUCT_NAME);
@@ -606,7 +600,7 @@ class OA_Admin_UI
 
     public function _assignSearch($ID)
     {
-        $displaySearch = ($ID !== phpAds_Login && $ID !== phpAds_Error && OA_Auth::isLoggedIn() && OA_Permission::isAccount(OA_ACCOUNT_MANAGER) && !defined('phpAds_installing'));
+        $displaySearch = (!in_array($ID, [phpAds_Login, phpAds_Error, phpAds_UIDisabled], true) && OA_Auth::isLoggedIn() && OA_Permission::isAccount(OA_ACCOUNT_MANAGER) && !defined('phpAds_installing'));
         $this->oTpl->assign('displaySearch', $displaySearch);
         $this->oTpl->assign('searchUrl', MAX::constructURL(MAX_URL_ADMIN, 'admin-search.php'));
     }
@@ -911,7 +905,7 @@ class OA_Admin_UI
 
     private function addJsCalendarTranslation(): void
     {
-        $language = substr($GLOBALS['_MAX']['PREF']['language'] ?? 'en', 0, 2);
+        $language = substr(Language_Loader::resolveLanguage(), 0, 2);
 
         if ($language !== 'en' && file_exists(MAX_PATH . "/www/admin/assets/js/jscalendar/lang/calendar-{$language}.js")) {
             $this->otherJSFiles[] = "assets/js/jscalendar/lang/calendar-{$language}.js";

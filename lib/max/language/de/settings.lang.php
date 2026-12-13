@@ -71,12 +71,17 @@ $GLOBALS['strBasicInformation'] = "Grundinformation";
 $GLOBALS['strAdministratorEmail'] = "E-Mail des Administrators";
 $GLOBALS['strAdminCheckUpdates'] = "Automatisch auf Produktupdates und Sicherheitshinweise prüfen (Empfohlen).";
 $GLOBALS['strAdminShareStack'] = "Technische Informationen an das OpenX-Team übermitteln um die Weiterentwicklung und das Testen zu unterstützen.";
+$GLOBALS['strMinimumReleaseStability'] = "Minimale Release-Stabilität";
+$GLOBALS['strStableReleases'] = "Stabil";
+$GLOBALS['strDevelopmentReleases'] = "Entwicklung";
+$GLOBALS['strInvalidReleaseStability'] = "Wählen Sie eine gültige minimale Release-Stabilität.";
 $GLOBALS['strNovice'] = "Löschvorgänge im Admin-Bereich nur mit Sicherheitsbestätigung";
 $GLOBALS['strUserlogEmail'] = "Alle ausgehenden E-Mails protokollieren ";
 $GLOBALS['strEnableDashboard'] = "Dashboard aktivieren";
 $GLOBALS['strEnableDashboardSyncNotice'] = "Bitte aktivieren Sie <a href='account-settings-update.php'>Prüfen, ob neue Programmversionen vorhanden sind</a> wenn Sie das Dashboard nutzen möchten.";
 $GLOBALS['strTimezone'] = "Zeitzone";
 $GLOBALS['strEnableAutoMaintenance'] = "Durchführen von automatischen Maintenance-Wartungsläufen während der Bannerauslieferung, wenn regelmäßigen Wartungsläufe nicht eingerichtet sind.";
+$GLOBALS['strInvalidLanguage'] = "Ungültige Sprache";
 
 // Database Settings
 $GLOBALS['strDatabaseSettings'] = "Datenbankeinstellungen";
@@ -113,6 +118,7 @@ $GLOBALS['strSecurityAndDebug'] = "Sicherheits- und Debug-Einstellungen";
 $GLOBALS['strSecuritySettings'] = "Sicherheitseinstellungen";
 $GLOBALS['strSecurityPasswordMinLength'] = "Minimale Passwortlänge";
 $GLOBALS['strSecurityBadLoginPath'] = "Logdatei für fehlerhafte Anmeldungen";
+$GLOBALS['strSecurityAllowLinkingExistingUsers'] = "Verwalter erlauben bestehende Benutzer zu verknüpfen (nicht sicher bei freigegebenen Instanzen)";
 
 // Audit Trail Settings
 $GLOBALS['strAuditTrailSettings'] = "Einstellungen Prüfprotokoll";
@@ -198,6 +204,7 @@ $GLOBALS['strDeliveryAclsDirectSelection'] = "Auslieferungsregeln für Banner f�
 $GLOBALS['strDeliveryObfuscate'] = "Auslieferungsregelsatz bei der Auslieferung von Anzeigen verbergen";
 $GLOBALS['strDeliveryPreconnect'] = "Bitten Sie die Browser mit der URL des Bildes vorab zu verbinden (falls sich von der URL der Zustellung unterscheidet, nur HTTPS-Funktion)";
 $GLOBALS['strDeliveryClickUrlValidity'] = "Gültigkeit der benutzerdefinierten Ziel-URL leitet in {clickurl} Makros (Sekunden) um. Geben Sie 0 ein, um Umleitungen zu verbieten";
+$GLOBALS['strDeliveryLogUrlValidity'] = "Validität der signierten \"impression logging\" URLs (Sekunden). Geben Sie 0 ein, um das Ablaufen zu deaktivieren";
 $GLOBALS['strDeliveryRelAttribute'] = "Standardmäßiges \"rel\"-Attribut für &lt;a href&gt; HTML-Tags";
 $GLOBALS['strGlobalDefaultBannerInvalidZone'] = "Globaler Standard-HTML-Banner für nicht existierende Zonen";
 $GLOBALS['strGlobalDefaultBannerSuspendedAccount'] = "Globales HTML-Standard-Banner für gesperrte Konten";
@@ -303,7 +310,6 @@ $GLOBALS['strDashboardSettings'] = "Dashboard Einstellungen";
 $GLOBALS['strMyLogo'] = "Name der individuellen Logo-Datei";
 $GLOBALS['strGuiHeaderForegroundColor'] = "Vordergrundfarbe der Kopfzeile";
 $GLOBALS['strGuiHeaderBackgroundColor'] = "Hintergrundfarbe der Kopfzeile";
-$GLOBALS['strGuiActiveTabColor'] = "Farbe des aktiven Reiters";
 $GLOBALS['strGuiHeaderTextColor'] = "Textfarbe in der Kopfzeile";
 $GLOBALS['strGuiSupportLink'] = "Eigene URL für 'Support' Link im Header";
 $GLOBALS['strAdminCookieDomain'] = "Benutzerdefinierte Cookie-Domäne für die Benutzeroberfläche";

@@ -16,6 +16,7 @@ require_once '../../init.php';
 // Required files
 require_once MAX_PATH . '/lib/OA/Dal.php';
 require_once MAX_PATH . '/lib/OA/Creative/File.php';
+require_once MAX_PATH . '/lib/OA/Dll/Banner.php';
 require_once MAX_PATH . '/www/admin/config.php';
 require_once MAX_PATH . '/lib/max/other/common.php';
 require_once MAX_PATH . '/lib/max/other/html.php';
@@ -342,7 +343,7 @@ function buildBannerForm($type, $aBanner, &$oComponent = null, $formDisabled = f
         }
 
         $form->addElement('header', 'header_b_links', "Banner link");
-        $form->addElement('text', 'url', $GLOBALS['strURL']);
+        $form->addElement('text', 'url', $GLOBALS['strURL'], ['dir' => 'ltr']);
         $targetElem = $form->createElement('text', 'target', $GLOBALS['strTarget']);
         $targetElem->setAttribute('maxlength', '16');
         $form->addElement($targetElem);
@@ -384,10 +385,10 @@ function buildBannerForm($type, $aBanner, &$oComponent = null, $formDisabled = f
         $header->setAttribute('icon', 'icon-banner-url.gif');
         $form->addElement($header);
 
-        $form->addElement('text', 'imageurl', $GLOBALS['strNewBannerURL']);
+        $form->addElement('text', 'imageurl', $GLOBALS['strNewBannerURL'], ['dir' => 'ltr']);
 
         $form->addElement('header', 'header_b_links', "Banner link");
-        $form->addElement('text', 'url', $GLOBALS['strURL']);
+        $form->addElement('text', 'url', $GLOBALS['strURL'], ['dir' => 'ltr']);
         $targetElem = $form->createElement('text', 'target', $GLOBALS['strTarget']);
         $targetElem->setAttribute('maxlength', '16');
         $form->addElement($targetElem);
@@ -472,7 +473,8 @@ function addUploadGroup($form, $aBanner, $vars)
     $update = !empty($vars['fileName']);
 
     if ($update) {
-        $uploadG['radio1'] = $form->createElement('radio', $vars['radioName'], null, (empty($vars['imageName']) ? '' : "<img src='" . OX::assetPath() . "/images/" . $vars['imageName'] . "' align='absmiddle'> ") . htmlspecialchars($vars['fileName'], ENT_QUOTES) . " <i dir=" . $GLOBALS['phpAds_TextDirection'] . ">(" . $vars['fileSize'] . ")</i>", 'f');
+        $size = $vars['fileSize'] === '' ? '' : " <i dir=" . $GLOBALS['phpAds_TextDirection'] . ">(" . $vars['fileSize'] . ")</i>";
+        $uploadG['radio1'] = $form->createElement('radio', $vars['radioName'], null, (empty($vars['imageName']) ? '' : "<img src='" . OX::assetPath() . "/images/" . $vars['imageName'] . "' align='absmiddle'> ") . htmlspecialchars($vars['fileName'], ENT_QUOTES) . $size, 'f');
         $uploadG['radio2'] = $form->createElement('radio', $vars['radioName'], null, null, 't');
         $uploadG['upload'] = $form->createElement('file', $vars['uploadName'], null, ["onchange" => "selectFile(this)", "style" => "width: 250px;"]);
 
@@ -533,6 +535,11 @@ function bannerEditProcessForm($bannerid, $form, &$oComponent, $formDisabled = f
         }
     }
 
+    OA_Permission::enforceTrue(OA_Dll_Banner::isStorageTypeAllowed(
+        $aFields['type'],
+        $aBanner['storagetype'] ?? null,
+    ));
+
     $aVariables = [];
     $aVariables['campaignid'] = $aFields['campaignid'];
     $aVariables['target'] = $aFields['target'] ?? '';
@@ -582,6 +589,7 @@ function bannerEditProcessForm($bannerid, $form, &$oComponent, $formDisabled = f
         $oFile = OA_Creative_File::factoryUploadedFile('upload');
         checkForErrorFileUploaded($oFile);
         $oFile->store($aFields['type']);
+        checkForErrorFileStored($oFile);
         $aFile = $oFile->getFileDetails();
 
         if (!empty($aFile)) {
@@ -611,6 +619,7 @@ function bannerEditProcessForm($bannerid, $form, &$oComponent, $formDisabled = f
         $oFile = OA_Creative_File::factoryUploadedFile('uploadalt');
         checkForErrorFileUploaded($oFile);
         $oFile->store($aFields['type']);
+        checkForErrorFileStored($oFile);
         $aFile = $oFile->getFileDetails();
 
         if (!empty($aFile)) {
@@ -619,7 +628,9 @@ function bannerEditProcessForm($bannerid, $form, &$oComponent, $formDisabled = f
         }
     }
 
-    $aVariables['parameters'] = serialize(null);
+    $aVariables['parameters'] = isset($aBanner['parameters']) && $aBanner['ext_bannertype'] === $aFields['ext_bannertype']
+        ? $aBanner['parameters']
+        : serialize(null);
 
     //TODO: deleting images is not viable because they could still be in use in the delivery cache
     //    // Delete any old banners...
@@ -704,6 +715,14 @@ function checkForErrorFileUploaded($oFile)
     if (PEAR::isError($oFile)) {
         phpAds_PageHeader(1);
         phpAds_Die($GLOBALS['strErrorOccurred'], htmlspecialchars($oFile->getMessage()) . "<br>Please make sure you selected a valid file.");
+    }
+}
+
+function checkForErrorFileStored($oFile)
+{
+    if (empty($oFile->fileName)) {
+        phpAds_PageHeader(1);
+        phpAds_Die($GLOBALS['strErrorOccurred'], $GLOBALS['strErrorStoringFile']);
     }
 }
 

@@ -415,7 +415,7 @@ $GLOBALS['strCampaignStatusAdded'] = "Aggiunto";
 $GLOBALS['strCampaignStatusStarted'] = "Avviato";
 $GLOBALS['strCampaignStatusRestarted'] = "Riavviato";
 $GLOBALS['strCampaignStatusDeleted'] = "Eliminata";
-$GLOBALS['strCampaignType'] = "Nome Campagna";
+$GLOBALS['strCampaignType'] = "Tipo campagna";
 $GLOBALS['strType'] = "Tipo";
 $GLOBALS['strContract'] = "Contratto";
 $GLOBALS['strOverride'] = "Override";
@@ -709,7 +709,6 @@ $GLOBALS['strZoneProbListChainLoop'] = "Si è verificato un ciclo infinito segue
 $GLOBALS['strSelectZoneType'] = "Scegli la tipologia di collegamento con i banner";
 $GLOBALS['strLinkedBanners'] = "Collega banner individuali";
 $GLOBALS['strCampaignDefaults'] = "Collega banner per campagna di appartenenza";
-$GLOBALS['strLinkedCategories'] = "Collega banner per categoria";
 $GLOBALS['strWithXBanners'] = "Banner %d";
 $GLOBALS['strRawQueryString'] = "Parola chiave";
 $GLOBALS['strIncludedBanners'] = "Banner collegati";
@@ -781,7 +780,13 @@ $GLOBALS['strLimitations'] = "Regole Di Consegna";
 $GLOBALS['strWorksheets'] = "Fogli di lavoro";
 
 // Admin_UI_Fields
+$GLOBALS['strShow'] = "Visualizza";
 $GLOBALS['strAllAdvertisers'] = "Tutti gli inserzionisti";
+$GLOBALS['strActiveAdvertisers'] = "Inserzionisti attivi";
+$GLOBALS['strAllCampaigns'] = "Tutte le campagne";
+$GLOBALS['strActiveCampaigns'] = "Campagne attive";
+$GLOBALS['strAllBanners'] = "Tutti i banner";
+$GLOBALS['strActiveBanners'] = "Banner attivi";
 $GLOBALS['strAnonAdvertisers'] = "Inserzionisti anonimi";
 $GLOBALS['strAllPublishers'] = "Tutti gli editori";
 $GLOBALS['strAnonPublishers'] = "Editori anonimi";
@@ -850,6 +855,7 @@ $GLOBALS['strXPositiveWholeNumberField'] = "%s deve essere un numero intero posi
 $GLOBALS['strInvalidWebsiteURL'] = "URL del sito Web non valido";
 $GLOBALS['strUploadedRequired'] = "Caricare un file è obbligatorio";
 $GLOBALS['strUploadedFileTooBig'] = "Il file caricato è troppo grande. Assicurarsi che sia meno di %s byte";
+$GLOBALS['strErrorStoringFile'] = "Il file caricato non può essere memorizzato. Controlla il registro di debug per i dettagli.";
 
 // Email
 $GLOBALS['strSirMadam'] = "Signore/Signora";
@@ -1247,6 +1253,9 @@ $GLOBALS['strHtml5InvalidFileType'] = "Tipo di file non valido: %s";
 $GLOBALS['strHtml5MultipleIndexHtml'] = "Trovati più file 'index.html'";
 $GLOBALS['strHtml5NoHtml'] = "Nessun file '*.html' trovato";
 $GLOBALS['strHtml5MultipleHtml'] = "Trovati più file '*.html' per favore rinominare quello principale in 'index.html'";
+$GLOBALS['strHtml5InvalidZip'] = "Archivio ZIP HTML5 non valido";
+$GLOBALS['strHtml5ZipTooLarge'] = "L'archivio HTML5 ZIP supera la dimensione consentita";
+$GLOBALS['strHtml5ZipTooManyEntries'] = "L'archivio HTML5 ZIP contiene troppi file";
 
 /* ------------------------------------------------------- */
 /* Password strength                                       */

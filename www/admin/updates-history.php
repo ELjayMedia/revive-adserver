@@ -15,7 +15,7 @@ require_once '../../init.php';
 
 // Preliminary check before including config.php to prevent it from outputting HTML code
 // in case session is expired
-if (!empty($_POST['xajax'])) {
+if (!empty($_POST['xajax']) || !empty($_GET['xajax'])) {
     require_once MAX_PATH . '/www/admin/lib-sessions.inc.php';
     require_once MAX_PATH . '/lib/OA/Permission.php';
     unset($session);
@@ -29,7 +29,6 @@ if (!empty($_POST['xajax'])) {
 
 // Required files
 require_once MAX_PATH . '/lib/OA/Upgrade/Upgrade.php';
-require_once MAX_PATH . '/lib/RV/Sync.php';
 require_once MAX_PATH . '/lib/xajax.inc.php';
 require_once MAX_PATH . '/www/admin/config.php';
 require_once MAX_PATH . '/www/admin/lib-maintenance.inc.php';

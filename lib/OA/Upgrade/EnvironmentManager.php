@@ -79,7 +79,7 @@ class OA_Environment_Manager
         $this->aInfo['PERMS']['actual'] = [];
         $this->aInfo['FILES']['actual'] = [];
 
-        $this->aInfo['PHP']['expected']['version'] = '8.1.0';
+        $this->aInfo['PHP']['expected']['version'] = '8.2.35';
         $this->aInfo['PHP']['expected']['file_uploads'] = '1';
         $this->aInfo['PHP']['expected']['pcre'] = true;
         $this->aInfo['PHP']['expected']['xml'] = true;
@@ -90,6 +90,7 @@ class OA_Environment_Manager
         $this->aInfo['PHP']['expected']['zip'] = true;
         $this->aInfo['PHP']['expected']['tokenizer'] = true;
         $this->aInfo['PHP']['expected']['intl'] = true;
+        $this->aInfo['PHP']['expected']['ftp'] = !empty($conf['store']['mode']);
         $this->aInfo['PHP']['expected']['timeout'] = false;
         $this->aInfo['COOKIES']['expected']['enabled'] = true;
 
@@ -151,6 +152,7 @@ class OA_Environment_Manager
         $aResult['zip'] = extension_loaded('zip');
         $aResult['tokenizer'] = extension_loaded('tokenizer');
         $aResult['intl'] = extension_loaded('intl');
+        $aResult['ftp'] = extension_loaded('ftp');
 
         // set_time_limit is used throughout maintenance to increase the timeout for scripts
         // if user has disabled the set_time_limit function
@@ -192,7 +194,7 @@ class OA_Environment_Manager
             $dh = @opendir($file);
             if ($dh) {
                 while (false !== ($f = readdir($dh))) {
-                    if (($f == '.') || ($f == '..') || ($f == '.svn')) {
+                    if (in_array($f, ['.', '..', '.svn'])) {
                         continue;
                     }
                     $thisFile = $file . '/' . $f;
@@ -250,9 +252,8 @@ class OA_Environment_Manager
                     @unlink($file);
                 }
                 return true;
-            } else {
-                return false;
             }
+            return false;
         }
         return is_writable($file);
     }
@@ -380,6 +381,10 @@ class OA_Environment_Manager
         }
         if (!$this->aInfo['PHP']['actual']['intl']) {
             $this->aInfo['PHP']['error']['intl'] = 'The intl extension must be loaded';
+        }
+
+        if ($this->aInfo['PHP']['expected']['ftp'] && !$this->aInfo['PHP']['actual']['ftp']) {
+            $this->aInfo['PHP']['error']['ftp'] = 'The ftp extension must be loaded when FTP storage is selected';
         }
 
         // Test that at least one of the required database extensions are loaded

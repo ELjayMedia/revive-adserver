@@ -13,11 +13,6 @@
 // Required files
 require_once MAX_PATH . '/lib/max/other/lib-io.inc.php';
 
-// #1088 redundant code refactor
-//  phpAds_registerGlobal is a wrapper function for MAX_commonRegisterGlobalsArray($args);
-//  *technically* deprecated
-phpAds_registerGlobal('cap', 'session_capping', 'time');
-
 /**
  * A function to initialise capping variables for ad, campaign or zone capping.
  *
@@ -324,15 +319,11 @@ function _echoDeliveryCappingHtml($tabindex, $aText, $aCappedObject, $type = nul
 
     // Extract the capping information to put into the form
     if (is_null($type)) {
-        if (!isset($time)) {
-            $time = _getTimeFromSec($aCappedObject['block']);
-        }
+        $time ??= _getTimeFromSec($aCappedObject['block']);
         $cap ??= $aCappedObject['capping'];
         $session_capping ??= $aCappedObject['session_capping'];
     } else {
-        if (!isset($time)) {
-            $time = _getTimeFromSec($aCappedObject['block_' . strtolower($type)]);
-        }
+        $time ??= _getTimeFromSec($aCappedObject['block_' . strtolower($type)]);
         $cap ??= $aCappedObject['cap_' . strtolower($type)];
         $session_capping ??= $aCappedObject['session_cap_' . strtolower($type)];
     }

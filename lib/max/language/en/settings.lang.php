@@ -72,12 +72,17 @@ $GLOBALS['strBasicInformation'] = "Basic Information";
 $GLOBALS['strAdministratorEmail'] = "Administrator email Address";
 $GLOBALS['strAdminCheckUpdates'] = "Automatically check for product updates and security alerts (Recommended).";
 $GLOBALS['strAdminShareStack'] = "Share technical information with the {$PRODUCT_NAME} Team to help with development and testing.";
+$GLOBALS['strMinimumReleaseStability'] = "Minimum release stability";
+$GLOBALS['strStableReleases'] = "Stable";
+$GLOBALS['strDevelopmentReleases'] = "Development";
+$GLOBALS['strInvalidReleaseStability'] = "Select a valid minimum release stability.";
 $GLOBALS['strNovice'] = "Delete actions require confirmation for safety";
 $GLOBALS['strUserlogEmail'] = "Log all outgoing email messages";
 $GLOBALS['strEnableDashboard'] = "Enable dashboard";
 $GLOBALS['strEnableDashboardSyncNotice'] = "Please enable <a href='account-settings-update.php'>check for updates</a> to use the dashboard.";
 $GLOBALS['strTimezone'] = "Timezone";
 $GLOBALS['strEnableAutoMaintenance'] = "Automatically perform maintenance during delivery if scheduled maintenance is not set up";
+$GLOBALS['strInvalidLanguage'] = "Invalid language";
 
 // Database Settings
 $GLOBALS['strDatabaseSettings'] = "Database Settings";
@@ -114,6 +119,7 @@ $GLOBALS['strSecurityAndDebug'] = "Security and Debug Settings";
 $GLOBALS['strSecuritySettings'] = "Security Settings";
 $GLOBALS['strSecurityPasswordMinLength'] = "Password minimum length";
 $GLOBALS['strSecurityBadLoginPath'] = "Log file for bad logins";
+$GLOBALS['strSecurityAllowLinkingExistingUsers'] = "Allow managers to link existing users (not safe on shared instances)";
 
 // Audit Trail Settings
 $GLOBALS['strAuditTrailSettings'] = "Audit Trail Settings";
@@ -199,6 +205,7 @@ $GLOBALS['strDeliveryAclsDirectSelection'] = "Evaluate banner delivery rules for
 $GLOBALS['strDeliveryObfuscate'] = "Obfuscate delivery rule set when delivering ads";
 $GLOBALS['strDeliveryPreconnect'] = "Ask browsers to pre-connect to the image URL (if different from the delivery URL, HTTPS-only feature)";
 $GLOBALS['strDeliveryClickUrlValidity'] = "Validity of custom destination URL redirects in {clickurl} macros (seconds). Enter 0 to disallow redirects";
+$GLOBALS['strDeliveryLogUrlValidity'] = "Validity of signed impression logging URLs (seconds). Enter 0 to disable expiration";
 $GLOBALS['strDeliveryRelAttribute'] = "Default rel attribute for &lt;a href&gt; HTML tags";
 $GLOBALS['strGlobalDefaultBannerInvalidZone'] = "Global default HTML Banner for non-existing zones";
 $GLOBALS['strGlobalDefaultBannerSuspendedAccount'] = "Global default HTML Banner for suspended accounts";
@@ -304,7 +311,6 @@ $GLOBALS['strDashboardSettings'] = "Dashboard Settings";
 $GLOBALS['strMyLogo'] = "Name/URL of custom logo file";
 $GLOBALS['strGuiHeaderForegroundColor'] = "Color of the header foreground";
 $GLOBALS['strGuiHeaderBackgroundColor'] = "Color of the header background";
-$GLOBALS['strGuiActiveTabColor'] = "Color of the active tab";
 $GLOBALS['strGuiHeaderTextColor'] = "Color of the text in the header";
 $GLOBALS['strGuiSupportLink'] = "Custom URL for 'Support' link in header";
 $GLOBALS['strAdminCookieDomain'] = "Custom cookie domain for the User Interface";

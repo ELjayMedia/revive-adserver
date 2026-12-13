@@ -149,7 +149,7 @@ function MAX_adRender(array &$aBanner, int $zoneId = 0, string $source = '', str
 
         $value = stripslashes($_REQUEST[$aMatches[1][$i]]);
 
-        $aMagicMacros[$aMatches[0][$i]] = empty($macros[2][$i]) ?
+        $aMagicMacros[$aMatches[0][$i]] = empty($aMatches[2][$i]) ?
             htmlspecialchars($value, ENT_QUOTES) :
             urlencode($value);
     }
@@ -483,7 +483,7 @@ function _adRenderBuildLogURL($aBanner, $zoneId = 0, $source = '', $loc = '', $r
             $aBanner['block_zone'] .= $delimiter . $ad['block_zone'];
             $aBanner['cap_zone'] .= $delimiter . $ad['cap_zone'];
             $aBanner['session_cap_zone'] .= $delimiter . $ad['session_cap_zone'];
-            $logLastAction .= $delimiter . (!empty($ad['viewwindow']) && !empty($ad['tracker_status'])) ? '1' : '0';
+            $logLastAction .= $delimiter . ((!empty($ad['viewwindow']) && !empty($ad['tracker_status'])) ? '1' : '0');
         }
     }
     $url = MAX_commonGetDeliveryUrl($conf['file']['log']);
@@ -491,7 +491,7 @@ function _adRenderBuildLogURL($aBanner, $zoneId = 0, $source = '', $loc = '', $r
     $url .= $amp . $conf['var']['campaignId'] . "=" . $aBanner['placement_id'];
     $url .= $amp . $conf['var']['zoneId'] . "=" . $zoneId;
     if (!empty($source)) {
-        $url .= $amp . $conf['var']['channel'] . "=" . $source;
+        $url .= $amp . $conf['var']['channel'] . "=" . urlencode($source);
     }
     if (!empty($aBanner['block_ad'])) {
         $url .= $amp . $conf['var']['blockAd'] . "=" . $aBanner['block_ad'];
@@ -546,7 +546,22 @@ function _adRenderBuildLogURL($aBanner, $zoneId = 0, $source = '', $loc = '', $r
         }
     }
 
-    return _adRenderReplaceMagicMacros($aBanner, $url);
+    $url = _adRenderReplaceMagicMacros($aBanner, $url);
+
+    $aParams = [];
+    if (($conf['delivery']['logUrlValidity'] ?? 0) > 0) {
+        // Timestamp signature
+        $aParams[$conf['var']['timestamp']] = (string) MAX_commonGetTimeNow();
+    }
+
+    $aParams[$conf['var']['signature']] = OX_Delivery_Common_getSignature(
+        ['lg', $aBanner['ad_id'], $zoneId],
+        $aParams[$conf['var']['timestamp']] ?? '',
+    );
+
+    $url .= $amp . http_build_query($aParams, '', $amp);
+
+    return $url;
 }
 
 /**
@@ -599,7 +614,7 @@ function _adRenderBuildClickQueryString(array $aBanner, int $zoneId = 0, string 
             $aBanner['bannerid'] .= $delimiter . $ad['bannerid'];
             $aBanner['placement_id'] .= $delimiter . $ad['placement_id'];
             $zoneId .= $delimiter . $ad['zoneid'];
-            $logLastClick .= (empty($aBanner['clickwindow'])) ? '0' : '1';
+            $logLastClick .= $delimiter . (empty($ad['clickwindow']) ? '0' : '1');
         }
     }
 
@@ -636,18 +651,16 @@ function _adRenderBuildClickQueryString(array $aBanner, int $zoneId = 0, string 
 
     if ($dest) {
         // Destination signature
-        $aParams[$conf['var']['signature']] = OX_Delivery_Common_getClickSignature(
-            $aBanner['bannerid'] ?? 0,
-            $zoneId,
+        $aParams[$conf['var']['signature']] = OX_Delivery_Common_getSignature(
+            [$aBanner['bannerid'] ?? 0, $zoneId],
             $dest,
         );
         $aParams[$conf['var']['dest']] = $dest;
     } elseif ($conf['delivery']['clickUrlValidity'] > 0) {
         // Timestamp signature
         $aParams[$conf['var']['timestamp']] = (string) MAX_commonGetTimeNow();
-        $aParams[$conf['var']['signature']] = OX_Delivery_Common_getClickSignature(
-            $aBanner['bannerid'] ?? 0,
-            $zoneId,
+        $aParams[$conf['var']['signature']] = OX_Delivery_Common_getSignature(
+            [$aBanner['bannerid'] ?? 0, $zoneId],
             $aParams[$conf['var']['timestamp']],
         );
         $aParams[$conf['var']['dest']] = '';
@@ -662,11 +675,8 @@ function _adRenderReplaceMagicMacros(array $aBanner, string $input): string
         return $input;
     }
 
-    return str_replace(
-        array_keys($aBanner['aMagicMacros']),
-        array_values($aBanner['aMagicMacros']),
-        $input,
-    );
+    // Replacement values are data, not another round of macro instructions.
+    return strtr($input, $aBanner['aMagicMacros']);
 }
 
 function _adRenderBuildSignedClickUrl(array $aBanner, int $zoneId = 0, string $source = '', ?string $ct0 = null, bool $logClick = true, ?string $customDestination = null): string
@@ -715,7 +725,7 @@ function _adRenderBuildParams($aBanner, $zoneId = 0, $source = '', $ct0 = '', $l
             $aBanner['bannerid'] .= $delimiter . $ad['bannerid'];
             $aBanner['placement_id'] .= $delimiter . $ad['placement_id'];
             $zoneId .= $delimiter . $ad['zoneid'];
-            $logLastClick .= (empty($aBanner['clickwindow'])) ? '0' : '1';
+            $logLastClick .= $delimiter . (empty($ad['clickwindow']) ? '0' : '1');
         }
     }
 
@@ -796,18 +806,17 @@ function _getAdRenderFunction($aBanner, $richMedia = true)
     $functionName = false;
     if (!empty($aBanner['ext_bannertype'])) {
         return OX_Delivery_Common_getFunctionFromComponentIdentifier($aBanner['ext_bannertype'], 'adRender');
-    } else {
-        $functionName = match ($aBanner['contenttype']) {
-            'gif', 'jpeg', 'png', 'webp', 'avif' => '_adRenderImage',
-            'txt' => '_adRenderText',
-            default => match ($aBanner['type']) {
-                'html' => '_adRenderHtml',
-                'url' => '_adRenderImage',
-                'txt' => '_adRenderText',
-                default => '_adRenderHtml',
-            },
-        };
     }
+    $functionName = match ($aBanner['contenttype']) {
+        'gif', 'jpeg', 'png', 'webp', 'avif' => '_adRenderImage',
+        'txt' => '_adRenderText',
+        default => match ($aBanner['type']) {
+            'html' => '_adRenderHtml',
+            'url' => '_adRenderImage',
+            'txt' => '_adRenderText',
+            default => '_adRenderHtml',
+        },
+    };
     return $functionName;
 }
 

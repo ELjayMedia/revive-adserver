@@ -121,7 +121,7 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
         $this->_author = 'Scott Switzer';
         $this->_export = 'xls';
         if ($GLOBALS['_MAX']['CONF']['logging']['trackerImpressions'] && $this->_hasTrackers()) {
-            $this->_authorize = [OA_ACCOUNT_ADMIN, OA_ACCOUNT_MANAGER, OA_ACCOUNT_ADVERTISER, OA_ACCOUNT_TRAFFICKER];
+            $this->_authorize = [OA_ACCOUNT_MANAGER, OA_ACCOUNT_ADVERTISER, OA_ACCOUNT_TRAFFICKER];
         }
 
         $this->_import = $this->getDefaults();
@@ -278,23 +278,23 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
      */
     public function _addPerformanceByDayWorksheet()
     {
-        // Prepare the $_REQUEST array as if it was set up via the stats.php page
+        // Provide generated parameters to both request readers used by statistics controllers
         if (is_null($this->_oDaySpan)) {
-            $_REQUEST['period_preset'] = 'all_stats';
+            $_POST['period_preset'] = $_REQUEST['period_preset'] = 'all_stats';
         } else {
-            $_REQUEST['period_preset'] = 'specific';
-            $_REQUEST['period_start'] = $this->_oDaySpan->getStartDateString();
-            $_REQUEST['period_end'] = $this->_oDaySpan->getEndDateString();
+            $_POST['period_preset'] = $_REQUEST['period_preset'] = 'specific';
+            $_POST['period_start'] = $_REQUEST['period_start'] = $this->_oDaySpan->getStartDateString();
+            $_POST['period_end'] = $_REQUEST['period_end'] = $this->_oDaySpan->getEndDateString();
         }
-        $_REQUEST['breakdown'] = 'day';
+        $_POST['breakdown'] = $_REQUEST['breakdown'] = 'day';
         if (!empty($this->_oScope->_advertiserId)) {
-            $_REQUEST['clientid'] = $this->_oScope->_advertiserId;
+            $_POST['clientid'] = $_REQUEST['clientid'] = $this->_oScope->_advertiserId;
         }
         if (!empty($this->_oScope->_publisherId)) {
-            $_REQUEST['affiliateid'] = $this->_oScope->_publisherId;
+            $_POST['affiliateid'] = $_REQUEST['affiliateid'] = $this->_oScope->_publisherId;
         }
         // Select the correct statistics page controller type
-        if (OA_Permission::isAccount(OA_ACCOUNT_ADMIN, OA_ACCOUNT_MANAGER)) {
+        if (OA_Permission::isAccount(OA_ACCOUNT_MANAGER)) {
             if (!empty($this->_oScope->_advertiserId) && !empty($this->_oScope->_publisherId)) {
                 $controllerType = 'advertiser-affiliate-history';
             } elseif (!empty($this->_oScope->_advertiserId)) {
@@ -373,9 +373,7 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
             if (!empty($oDaySpan)) {
                 $aDayArray = $oDaySpan->getDayArray();
                 foreach ($aDayArray as $day) {
-                    if (!isset($aDays[$day])) {
-                        $aDays[$day] = [];
-                    }
+                    $aDays[$day] ??= [];
                 }
             } else {
                 // All statistics selected.  Get the earliest day, and fill in to today
@@ -390,9 +388,7 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
                 // Now, fill in the days
                 while ($minTime < $curTime) {
                     $day = date('Y-m-d', $minTime);
-                    if (!isset($aDays[$day])) {
-                        $aDays[$day] = [];
-                    }
+                    $aDays[$day] ??= [];
                     $minTime = mktime(0, 0, 0, date('m', $minTime), date('d', $minTime) + 1, date('Y', $minTime));
                 }
             }
@@ -481,9 +477,7 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
             if (!empty($oDaySpan)) {
                 $aDayArray = $oDaySpan->getDayArray();
                 foreach ($aDayArray as $day) {
-                    if (!isset($aDays[$day])) {
-                        $aDays[$day] = [];
-                    }
+                    $aDays[$day] ??= [];
                 }
             } else {
                 // All statistics selected.  Get the earliest day, and fill in to today
@@ -498,9 +492,7 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
                 // Now, fill in the days
                 while ($minTime < $curTime) {
                     $day = date('Y-m-d', $minTime);
-                    if (!isset($aDays[$day])) {
-                        $aDays[$day] = [];
-                    }
+                    $aDays[$day] ??= [];
                     $minTime = mktime(0, 0, 0, date('m', $minTime), date('d', $minTime) + 1, date('Y', $minTime));
                 }
             }
@@ -606,7 +598,10 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
                     $aData = [];
                     $row = 0;
                     foreach ($aVariables as $value => $aVariable) {
-                        $aData[$row][0] = $aBdVariable['tracker_variable_data_type'] == 'date' ? $this->_oReportWriter->convertToDate($value) : $value;
+                        $aData[$row][0] = match ($aBdVariable['tracker_variable_data_type']) {
+                            'date' => $this->_oReportWriter->convertToDate($value),
+                            default => $value,
+                        };
                         $aData[$row][1] = $aVariable['status'][MAX_CONNECTION_STATUS_APPROVED];
                         $col = 2;
                         if (!empty($aTracker['variables'])) {
@@ -719,11 +714,10 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
                             // Don't display if the user is a publisher and the variable is hidden
                             if (!OA_Permission::isAccount(OA_ACCOUNT_TRAFFICKER) || $aTrackerVariable['tracker_variable_hidden'] != 't') {
                                 $value = $aConnection['variables'][$trackerVariableId]['tracker_variable_value'];
-                                if ($aTrackerVariable['tracker_variable_data_type'] == 'date') {
-                                    // Change value to match Excel format
-                                    $value = $this->_oReportWriter->convertToDate($value);
-                                }
-                                $aData[$row][] = $value;
+                                $aData[$row][] = match ($aTrackerVariable['tracker_variable_data_type']) {
+                                    'date' => $this->_oReportWriter->convertToDate($value),
+                                    default => $value,
+                                };
                             }
                         }
                     }
@@ -767,8 +761,6 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
         } elseif (OA_Permission::isAccount(OA_ACCOUNT_MANAGER)) {
             $aParams = ['agency_id' => OA_Permission::getEntityId()];
             $aTrackers = Admin_DA::getTrackers($aParams);
-        } elseif (OA_Permission::isAccount(OA_ACCOUNT_ADMIN)) {
-            $aTrackers = Admin_DA::getTrackers([]);
         } elseif (OA_Permission::isAccount(OA_ACCOUNT_TRAFFICKER)) {
             $aTrackers = [];
             $aParams = ['publisher_id' => OA_Permission::getEntityId()];
@@ -1203,7 +1195,7 @@ class Plugins_Reports_OxReportsStandard_ConversionTrackingReport extends Plugins
         return match ($code) {
             MAX_CONNECTION_AD_IMPRESSION => $GLOBALS['strImpression'],
             MAX_CONNECTION_AD_CLICK => $GLOBALS['strClick'],
-            MAX_CONNECTION_AD_MANUAL => $GLOBALS['strManual'],
+            MAX_CONNECTION_MANUAL => $GLOBALS['strManual'],
             MAX_CONNECTION_AD_ARRIVAL => $GLOBALS['strArrival'],
             default => $GLOBALS['strUnknown'],
         };

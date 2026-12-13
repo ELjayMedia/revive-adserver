@@ -43,11 +43,9 @@ function MAX_commonGetDeliveryUrl($file = '')
 {
     $conf = $GLOBALS['_MAX']['CONF'];
     if ($GLOBALS['_MAX']['SSL_REQUEST']) {
-        $url = MAX_commonConstructSecureDeliveryUrl($file);
-    } else {
-        $url = MAX_commonConstructDeliveryUrl($file);
+        return MAX_commonConstructSecureDeliveryUrl($file);
     }
-    return $url;
+    return MAX_commonConstructDeliveryUrl($file);
 }
 
 /**
@@ -97,9 +95,8 @@ function MAX_commonConstructPartialDeliveryUrl($file, $ssl = false)
     $conf = $GLOBALS['_MAX']['CONF'];
     if ($ssl) {
         return '//' . $conf['webpath']['deliverySSL'] . '/' . $file;
-    } else {
-        return '//' . $conf['webpath']['delivery'] . '/' . $file;
     }
+    return '//' . $conf['webpath']['delivery'] . '/' . $file;
 }
 
 /**
@@ -122,110 +119,46 @@ function MAX_commonRemoveSpecialChars(&$var)
             $var = str_replace(["\n", "\r"], ['', ''], $var);
             $var = trim($var);
         } else {
-            array_walk($var, 'MAX_commonRemoveSpecialChars');
+            array_walk($var, MAX_commonRemoveSpecialChars(...));
         }
     }
 }
 
 /**
- * A function to convert a string from one encoding to another using any available extensions
- * returns the string unchanged if no suitable libraries are available
+ * Convert a string's encoding using intl, returning the original on failure.
  *
  * The function will recursively walk arrays.
  *
- * @param string|array  $content The string to be converted, or an array
+ * @param string|array $content The string or array to be converted
  * @param string $toEncoding The destination encoding
- * @param string $fromEncoding The source encoding (if known)
- * @param string $aExtensions An array of engines to be used, currently supported are intl, iconv, mbstrng, xml.
- *
- * @return string|array The converted string
+ * @param string $fromEncoding The source encoding
+ * @return string|array The converted content
  */
-function MAX_commonConvertEncoding($content, $toEncoding, $fromEncoding = 'UTF-8', $aExtensions = null)
+function MAX_commonConvertEncoding($content, $toEncoding, $fromEncoding = 'UTF-8')
 {
-    // Sanity check :)
     if (($toEncoding == $fromEncoding) || empty($toEncoding)) {
         return $content;
     }
 
-    // Default extensions, sorted by accuracy and speed.
-    $aExtensions ??= ['intl', 'iconv', 'mbstring', 'xml'];
-
-    // Walk arrays
     if (is_array($content)) {
         foreach ($content as $key => $value) {
-            $content[$key] = MAX_commonConvertEncoding($value, $toEncoding, $fromEncoding, $aExtensions);
+            $content[$key] = MAX_commonConvertEncoding($value, $toEncoding, $fromEncoding);
         }
 
         return $content;
     }
 
-    // Uppercase charsets
+    // Use unambiguous ICU aliases for Windows encodings.
+    $aliases = ['WINDOWS-1251' => 'CP1251', 'WINDOWS-1255' => 'CP1255'];
     $toEncoding = strtoupper($toEncoding);
     $fromEncoding = strtoupper($fromEncoding);
+    $converted = UConverter::transcode(
+        $content,
+        $aliases[$toEncoding] ?? $toEncoding,
+        $aliases[$fromEncoding] ?? $fromEncoding,
+    );
 
-    // Charset mapping
-    $aMap = [
-        'intl' => [
-            // Use unambiguous aliases
-            'WINDOWS-1251' => 'CP1251',
-            'WINDOWS-1255' => 'CP1255',
-        ],
-        'mbstring' => [
-            'WINDOWS-1255' => 'ISO-8859-8', // Best match to convert hebrew w/ mbstring
-        ],
-        'xml' => [
-            'ISO-8859-15' => 'ISO-8859-1', // Best match
-        ],
-    ];
-
-    // Start conversion
-    $converted = false;
-    foreach ($aExtensions as $extension) {
-        if (false !== $converted) {
-            // Exit early if converted
-            break;
-        }
-
-        $mappedFromEncoding = $aMap[$extension][$fromEncoding] ?? $fromEncoding;
-        $mappedToEncoding = $aMap[$extension][$toEncoding] ?? $toEncoding;
-
-        switch ($extension) {
-            case 'iconv':
-                if (function_exists('iconv')) {
-                    $converted = @iconv($mappedFromEncoding, $mappedToEncoding, $content);
-                }
-
-                break;
-
-            case 'intl':
-                if (class_exists('UConverter')) {
-                    $converted = Uconverter::transcode($content, $mappedToEncoding, $mappedFromEncoding);
-                }
-
-                break;
-
-            case 'mbstring':
-                if (function_exists('mb_convert_encoding')) {
-                    $converted = @mb_convert_encoding($content, $mappedToEncoding, $mappedFromEncoding);
-                }
-
-                break;
-
-            case 'xml':
-                if (function_exists('utf8_encode')) {
-                    // Does this actually help us at all? it can only convert between UTF8 and ISO-8859-1
-                    if ($mappedToEncoding == 'UTF-8' && $mappedFromEncoding == 'ISO-8859-1') {
-                        $converted = @utf8_encode($content);
-                    } elseif ($mappedToEncoding == 'ISO-8859-1' && $mappedFromEncoding == 'UTF-8') {
-                        $converted = @utf8_decode($content);
-                    }
-                }
-
-                break;
-        }
-
-        return $converted ?: $content;
-    }
+    return $converted === false ? $content : $converted;
 }
 
 /**
@@ -274,9 +207,8 @@ function MAX_commonAddslashesRecursive($a)
         }
         reset($a);
         return ($a);
-    } else {
-        return is_null($a) ? null : addslashes($a);
     }
+    return is_null($a) ? null : addslashes($a);
 }
 
 /**
@@ -344,9 +276,8 @@ function MAX_commonEncrypt($string)
         }
         $convert = '{obfs:' . $convert . '}';
         return ($convert);
-    } else {
-        return $string;
     }
+    return $string;
 }
 
 /**
@@ -369,9 +300,8 @@ function MAX_commonDecrypt($string)
             $convert .= $dec;
         }
         return ($convert);
-    } else {
-        return ($string);
     }
+    return ($string);
 }
 
 /**
@@ -388,10 +318,11 @@ function MAX_commonInitVariables()
         $withtext = $withText;
     }
     $withtext = (isset($withtext) && is_numeric($withtext) ? $withtext : 0);
-    $ct0 ??= '';
+    // Quotes, fragments and HTML entities are not accepted, as they could break out of the banner markup
+    $ct0 = isset($ct0) && is_string($ct0) && preg_match('~^https?://(?!.*&(?:[a-z0-9]+;|quot))[a-z0-9._\~:/?@!$&()*+,;=%\[\]-]+$~Di', $ct0) ? $ct0 : '';
     $context ??= [];
 
-    $target = (isset($target) && (!empty($target)) && (!strpos($target, chr(32))) ? $target : '');
+    $target = isset($target) && is_string($target) && preg_match('#^[a-z0-9_]+$#Di', $target) ? $target : '';
     $charset = (isset($charset) && (!empty($charset)) && (!strpos($charset, chr(32))) ? $charset : 'UTF-8');
 
     $bannerid = (isset($bannerid) && is_numeric($bannerid) ? $bannerid : '');
@@ -428,9 +359,7 @@ function MAX_commonInitVariables()
     }
 
     // 2.0 backwards compatibility - clientid parameter was used to fetch a campaign
-    if (!isset($clientid)) {
-        $clientid = '';
-    }
+    $clientid ??= '';
     if (empty($campaignid)) {
         $campaignid = $clientid;
     }
@@ -512,9 +441,7 @@ function MAX_commonDisplay1x1()
 
 function MAX_commonGetTimeNow()
 {
-    if (!isset($GLOBALS['_MAX']['NOW'])) {
-        $GLOBALS['_MAX']['NOW'] = time();
-    }
+    $GLOBALS['_MAX']['NOW'] ??= time();
     return $GLOBALS['_MAX']['NOW'];
 }
 
@@ -764,10 +691,9 @@ function OX_Delivery_Common_getFunctionFromComponentIdentifier($identifier, $hoo
     if (preg_match('/[^a-zA-Z0-9:]/', $identifier)) {
         if (PHP_SAPI === 'cli') {
             exit(1);
-        } else {
-            MAX_sendStatusCode(400);
-            exit;
         }
+        MAX_sendStatusCode(400);
+        exit;
     }
 
     $aInfo = explode(':', $identifier);
@@ -794,46 +720,79 @@ function OX_Delivery_Common_getFunctionFromComponentIdentifier($identifier, $hoo
     return $functionName;
 }
 
-function OX_Delivery_Common_getClickSignature(int $adId, int $zoneId, string $data): string
+/**
+ * @param list<int|string> $aSecrets
+ */
+function OX_Delivery_Common_getSignature(array $aSecrets, string $data): string
 {
     if (empty($GLOBALS['_MAX']['CONF']['delivery']['secret'])) {
         throw new InvalidArgumentException('Empty delivery secret');
     }
 
-    $secret = implode("\t", [
-        base64_decode($GLOBALS['_MAX']['CONF']['delivery']['secret']),
-        $adId,
-        $zoneId,
-    ]);
+    array_unshift($aSecrets, base64_decode($GLOBALS['_MAX']['CONF']['delivery']['secret']));
 
     return hash_hmac(
         'sha256',
         $data,
-        $secret,
+        implode("\t", $aSecrets),
     );
 }
 
 function OX_Delivery_Common_checkClickSignature(int $adId, int $zoneId, string $dest): bool
 {
     $aConf = $GLOBALS['_MAX']['CONF'];
-    $sig = $_REQUEST[$aConf['var']['signature']] ?? '';
+    $sig = $_GET[$aConf['var']['signature']] ?? '';
 
-    $ts = (int) ($_REQUEST[$aConf['var']['timestamp']] ?? 0);
+    $ts = (int) ($_GET[$aConf['var']['timestamp']] ?? 0);
     $validity = (int) ($aConf['delivery']['clickUrlValidity'] ?? 0);
 
-    if (!preg_match('#^https?://#', $dest)) {
+    if (!is_string($sig) || !preg_match('#^https?://#', $dest)) {
         return false;
     }
 
     // Does the signature match the destination?
-    if ($sig === OX_Delivery_Common_getClickSignature($adId, $zoneId, $dest)) {
+    if (hash_equals(OX_Delivery_Common_getSignature([$adId, $zoneId], $dest), $sig)) {
         return true;
     }
 
-    if (empty($ts) || $sig !== OX_Delivery_Common_getClickSignature($adId, $zoneId, (string) $ts)) {
+    if (empty($ts) || !hash_equals(OX_Delivery_Common_getSignature([$adId, $zoneId], (string) $ts), $sig)) {
         // Missing or invalid timestamp
         return false;
     }
+    // Valid click url
+    return $ts <= MAX_commonGetTimeNow() && $ts + $validity >= MAX_commonGetTimeNow();
+}
+
+/**
+ * @param string|array|null $adId
+ * @param string|array|null $zoneId
+ */
+function OX_Delivery_Common_checkLogSignature($adId, $zoneId): bool
+{
+    if (!is_string($adId) || !is_string($zoneId)) {
+        return false;
+    }
+
+    $aConf = $GLOBALS['_MAX']['CONF'];
+    $sig = $_GET[$aConf['var']['signature']] ?? null;
+
+    if (!is_string($sig)) {
+        return false;
+    }
+
+    $ts = (int) ($_GET[$aConf['var']['timestamp']] ?? 0);
+    $validity = (int) ($aConf['delivery']['logUrlValidity'] ?? 0);
+
+    $aSecrets = ['lg', $adId, $zoneId];
+
+    if (empty($ts)) {
+        return hash_equals(OX_Delivery_Common_getSignature($aSecrets, ''), $sig);
+    }
+
+    if (!hash_equals(OX_Delivery_Common_getSignature($aSecrets, (string) $ts), $sig)) {
+        return false;
+    }
+
     // Valid click url
     return $ts <= MAX_commonGetTimeNow() && $ts + $validity >= MAX_commonGetTimeNow();
 }

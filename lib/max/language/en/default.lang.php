@@ -707,7 +707,6 @@ $GLOBALS['strZoneProbListChainLoop'] = "Following the zone chain would cause a c
 $GLOBALS['strSelectZoneType'] = "Please choose what to link to this zone";
 $GLOBALS['strLinkedBanners'] = "Link individual banners";
 $GLOBALS['strCampaignDefaults'] = "Link banners by parent campaign";
-$GLOBALS['strLinkedCategories'] = "Link banners by category";
 $GLOBALS['strWithXBanners'] = "%d banner(s)";
 $GLOBALS['strRawQueryString'] = "Keyword";
 $GLOBALS['strIncludedBanners'] = "Linked Banners";
@@ -779,7 +778,13 @@ $GLOBALS['strLimitations'] = "Delivery Rules";
 $GLOBALS['strWorksheets'] = "Worksheets";
 
 // Admin_UI_Fields
+$GLOBALS['strShow'] = "Show";
 $GLOBALS['strAllAdvertisers'] = "All advertisers";
+$GLOBALS['strActiveAdvertisers'] = "Active advertisers";
+$GLOBALS['strAllCampaigns'] = "All campaigns";
+$GLOBALS['strActiveCampaigns'] = "Active campaigns";
+$GLOBALS['strAllBanners'] = "All banners";
+$GLOBALS['strActiveBanners'] = "Active banners";
 $GLOBALS['strAnonAdvertisers'] = "Anonymous advertisers";
 $GLOBALS['strAllPublishers'] = "All websites";
 $GLOBALS['strAnonPublishers'] = "Anonymous websites";
@@ -857,6 +862,7 @@ $GLOBALS['strXPositiveWholeNumberField'] = "%s must be a positive whole number";
 $GLOBALS['strInvalidWebsiteURL'] = "Invalid Website URL";
 $GLOBALS['strUploadedRequired'] = "Uploading a file is required";
 $GLOBALS['strUploadedFileTooBig'] = "The uploaded file is too large. Please ensure it's under %s bytes";
+$GLOBALS['strErrorStoringFile'] = "The uploaded file could not be stored. Please check the debug log for details.";
 
 // Email
 $GLOBALS['strSirMadam'] = "Sir/Madam";
@@ -1260,6 +1266,10 @@ $GLOBALS['strHtml5InvalidFileType'] = "Invalid file type: %s";
 $GLOBALS['strHtml5MultipleIndexHtml'] = "Multiple 'index.html' files found";
 $GLOBALS['strHtml5NoHtml'] = "No '*.html' file found";
 $GLOBALS['strHtml5MultipleHtml'] = "Multiple '*.html' files found, please rename the main one to 'index.html'";
+$GLOBALS['strHtml5InvalidZip'] = "Invalid HTML5 ZIP archive";
+$GLOBALS['strHtml5SizeRequired'] = "The banner size could not be detected. Enter its width and height in pixels and select the ZIP file again.";
+$GLOBALS['strHtml5ZipTooLarge'] = "HTML5 ZIP archive exceeds the allowed size";
+$GLOBALS['strHtml5ZipTooManyEntries'] = "HTML5 ZIP archive contains too many files";
 
 /* ------------------------------------------------------- */
 /* Password strength                                       */

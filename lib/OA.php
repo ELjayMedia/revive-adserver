@@ -94,9 +94,7 @@ class OA
         // name or by number
         $priorityLevel = is_numeric($aConf['log']['priority']) ? $aConf['log']['priority'] :
             @constant($aConf['log']['priority']);
-        if (is_null($priorityLevel)) {
-            $priorityLevel = $aConf['log']['priority'];
-        }
+        $priorityLevel ??= $aConf['log']['priority'];
         if ($priority > $priorityLevel) {
             unset($GLOBALS['tempDebugPrefix']);
             return true;
@@ -180,7 +178,11 @@ class OA
         } elseif (!is_null($tempDebugPrefix) && $aConf['log']['type'] == 'file') {
             $message = $tempDebugPrefix . $message;
         }
-        $result = $oLogger->log(htmlspecialchars($message), $priority);
+        // Plain text log files must not be HTML-encoded; other log types might be displayed as HTML
+        if ($aConf['log']['type'] !== 'file') {
+            $message = htmlspecialchars((string) $message);
+        }
+        $result = $oLogger->log($message, $priority);
         // Restore the timezone
         if (!empty($currentTimezone)) {
             OA_setTimeZone($currentTimezone);
@@ -260,9 +262,7 @@ class OA
      */
     public static function getNow($format = null)
     {
-        if (is_null($format)) {
-            $format = 'Y-m-d H:i:s';
-        }
+        $format ??= 'Y-m-d H:i:s';
         return date($format);
     }
 
@@ -277,9 +277,7 @@ class OA
      */
     public static function getNowUTC($format = null)
     {
-        if (is_null($format)) {
-            $format = 'Y-m-d H:i:s';
-        }
+        $format ??= 'Y-m-d H:i:s';
         return gmdate($format);
     }
 

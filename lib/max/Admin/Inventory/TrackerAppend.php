@@ -42,7 +42,7 @@ class MAX_Admin_Inventory_TrackerAppend
     public $assetPath;
 
     /** @var string */
-    private $csrf_token;
+    public $csrf_token;
 
     /**
      * PHP5-style constructor
@@ -162,9 +162,7 @@ class MAX_Admin_Inventory_TrackerAppend
 
     public function handleGet()
     {
-        if (is_null($this->codes)) {
-            $this->codes = $this->_dal->getAppendCodes($this->tracker_id);
-        }
+        $this->codes ??= $this->_dal->getAppendCodes($this->tracker_id);
     }
 
     public function display()

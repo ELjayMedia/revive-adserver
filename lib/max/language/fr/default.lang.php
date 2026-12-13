@@ -658,7 +658,6 @@ $GLOBALS['strZoneProbListChainLoop'] = "Suivre la zone enchaînée provoquerait 
 $GLOBALS['strSelectZoneType'] = "Veuillez choisir ce que vous voulez lier à cette zone";
 $GLOBALS['strLinkedBanners'] = "Lier des bannières indivuelles";
 $GLOBALS['strCampaignDefaults'] = "Lier des bannières selon la campagne parente";
-$GLOBALS['strLinkedCategories'] = "Lier des bannières selon la catégorie";
 $GLOBALS['strWithXBanners'] = "%d bannière(s)";
 $GLOBALS['strRawQueryString'] = "Mot-clé";
 $GLOBALS['strIncludedBanners'] = "Bannières liées";
@@ -689,7 +688,7 @@ $GLOBALS['strShortcutShowStatuses'] = "Afficher les états";
 // Statistics
 $GLOBALS['strStats'] = "Statistiques";
 $GLOBALS['strNoStats'] = "Il n'y a actuellement aucunes statistiques disponibles";
-$GLOBALS['strNoStatsForPeriod'] = "Il n'y actuellement aucunes statistiques disponibles pour la période du %s au %S";
+$GLOBALS['strNoStatsForPeriod'] = "Il n'y actuellement aucunes statistiques disponibles pour la période du %s au %s";
 $GLOBALS['strTotalThisPeriod'] = "Total de cette période";
 $GLOBALS['strPublisherDistribution'] = "Distribution par site web";
 $GLOBALS['strCampaignDistribution'] = "Distribution par campagne";

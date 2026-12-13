@@ -555,6 +555,9 @@ class OX_Admin_UI_Install_InstallController extends OX_Admin_UI_Controller_BaseC
 
     public function uptodateAction()
     {
+        $oWizard = new OX_Admin_UI_Install_Wizard($this->getInstallStatus());
+        $this->setCurrentStepIfReachable($oWizard, 'uptodate');
+
         $this->finalizeInstallation();
 
         if ($this->getRequest()->isPost()) {
@@ -581,10 +584,10 @@ class OX_Admin_UI_Install_InstallController extends OX_Admin_UI_Controller_BaseC
             if ($recoverySuccess) { //succes, restart wizard
                 $this->forward('restart');
                 return;
-            } else {  //report errors
-                $aMessages = OX_Admin_UI_Install_InstallUtils::getMessagesWithType($oUpgrader->getMessages());
-                $this->setModelProperty('aMessages', $aMessages);
             }
+            //report errors
+            $aMessages = OX_Admin_UI_Install_InstallUtils::getMessagesWithType($oUpgrader->getMessages());
+            $this->setModelProperty('aMessages', $aMessages);
         }
 
         //check if we were forwarded to recovery, maybe we already have
@@ -687,20 +690,17 @@ class OX_Admin_UI_Install_InstallController extends OX_Admin_UI_Controller_BaseC
             }
 
             return true;
-        } else {
-            //if step is not reachable check the last one marked as completed
-            //and redirect user to the next one
-            $lastCompleted = $oWizard->getLastCompletedStep();
-            if ($lastCompleted != null) {
-                $forwardStep = $oWizard->getNextStep($lastCompleted);
-            }
-
-            if ($forwardStep == null) {
-                $forwardStep = $oWizard->getFirstStep();
-            }
-
-            $this->redirect($forwardStep);
         }
+        //if step is not reachable check the last one marked as completed
+        //and redirect user to the next one
+        $lastCompleted = $oWizard->getLastCompletedStep();
+        if ($lastCompleted != null) {
+            $forwardStep = $oWizard->getNextStep($lastCompleted);
+        }
+        if ($forwardStep == null) {
+            $forwardStep = $oWizard->getFirstStep();
+        }
+        $this->redirect($forwardStep);
     }
 
 
@@ -749,6 +749,10 @@ class OX_Admin_UI_Install_InstallController extends OX_Admin_UI_Controller_BaseC
         }
 
         $dbSuccess = $upgraderSuccess && !$oUpgrader->oLogger->errorExists;
+        if ($dbSuccess && !$this->getInstallStatus()->isInstall() && !OA_Upgrade_Login::upgradeSession()) {
+            $oUpgrader->oLogger->logError('Unable to restore the administrator session after upgrading the database');
+            $dbSuccess = false;
+        }
         if ($dbSuccess) {
             //show success status
             OA_Admin_UI::getInstance()->queueMessage($message, 'global', 'info');
@@ -829,16 +833,6 @@ class OX_Admin_UI_Install_InstallController extends OX_Admin_UI_Controller_BaseC
                 $configStepSuccess = false;
             }
             OA_Permission::switchToSystemProcessUser(); //get back to normal user previously logged in
-        }
-
-        //4) upgrade password hash, if necessary
-        if ($configStepSuccess && $isUpgrade && !empty($GLOBALS['session'][OA_Upgrade_Login::SESSION_PASSWORD_HASH])) {
-            $doUsers = OA_Dal::staticGetDO('users', OA_Permission::getUserId());
-
-            if ($doUsers) {
-                $doUsers->password = $GLOBALS['session'][OA_Upgrade_Login::SESSION_PASSWORD_HASH];
-                $doUsers->update();
-            }
         }
 
         $configStepSuccess = $configStepSuccess && empty($errMessage);

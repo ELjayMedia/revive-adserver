@@ -12,14 +12,17 @@
 
 namespace RV\Manager;
 
-use League\Flysystem\FileNotFoundException;
 use League\Flysystem\Filesystem;
-use League\Flysystem\MountManager;
 use League\Flysystem\ZipArchive\ZipArchiveAdapter;
+use League\Flysystem\ZipArchive\FilesystemZipArchiveProvider;
 use RV\Parser\Html5ParserInterface;
 
 class Html5ZipManager
 {
+    private const MAX_ARCHIVE_SIZE = 100 * 1024 * 1024;
+    private const MAX_UNCOMPRESSED_SIZE = 100 * 1024 * 1024;
+    private const MAX_ENTRIES = 1000;
+
     /**
      * @var string
      */
@@ -69,14 +72,20 @@ EOF;
     ];
 
     /**
+     * A regular expression matching script extensions that must not appear anywhere in a file name, as some web
+     * servers would execute e.g. "file.php.png".
+     */
+    private const SCRIPT_EXTENSIONS_REGEX = '/\.(php\d*|phtml|pht|phar|phps|cgi|pl|py|shtml)(\.|$)/i';
+
+    /**
      * @var Filesystem
      */
     private $destination;
 
     /**
-     * @var MountManager
+     * @var Filesystem
      */
-    private $mountManager;
+    private $source;
 
     /**
      *
@@ -99,14 +108,17 @@ EOF;
      */
     private $height;
 
+    private readonly int $maxUploadSize;
+
     /**
      * Html5ZipManager constructor.
      *
      * @param Filesystem $destination
      */
-    public function __construct(Filesystem $destination)
+    public function __construct(Filesystem $destination, int $maxUploadSize = 0)
     {
         $this->destination = $destination;
+        $this->maxUploadSize = $maxUploadSize;
     }
 
     /**
@@ -117,9 +129,7 @@ EOF;
      */
     public function addParser(Html5ParserInterface $parser, $priority)
     {
-        if (!isset($this->parsers[$priority])) {
-            $this->parsers[$priority] = [];
-        }
+        $this->parsers[$priority] ??= [];
 
         $this->parsers[$priority][] = $parser;
     }
@@ -129,28 +139,56 @@ EOF;
      *
      * @param string $zipFile
      *
-     * @return Filesystem
+     * @return void
      */
     public function open($zipFile)
     {
-        $source = new Filesystem(new ZipArchiveAdapter($zipFile));
-        $this->hash = md5(file_get_contents($zipFile));
+        $this->verifyArchiveLimits($zipFile);
+        $source = new Filesystem(new ZipArchiveAdapter(new FilesystemZipArchiveProvider($zipFile)));
+        $this->hash = hash_file('md5', $zipFile);
 
         self::stripMacOsDir($source);
 
         $basedir = self::findBasedir($source);
 
         if (!empty($basedir)) {
-            $source = new Filesystem(new ZipArchiveAdapter($zipFile, null, $basedir));
+            $source = new Filesystem(new ZipArchiveAdapter(new FilesystemZipArchiveProvider($zipFile), $basedir));
         }
 
-        $this->mountManager = new MountManager([
-            'src' => $source,
-            'dst' => $this->destination,
-        ]);
+        $this->source = $source;
 
         $this->verifyContent();
         $this->parseSize();
+    }
+
+    private function verifyArchiveLimits(string $zipFile): void
+    {
+        $archiveSize = filesize($zipFile);
+        if ($archiveSize === false || $archiveSize > self::MAX_ARCHIVE_SIZE || ($this->maxUploadSize > 0 && $archiveSize > $this->maxUploadSize)) {
+            throw new \RuntimeException($GLOBALS['strHtml5ZipTooLarge']);
+        }
+
+        $zip = new \ZipArchive();
+        if ($zip->open($zipFile) !== true) {
+            throw new \RuntimeException($GLOBALS['strHtml5InvalidZip']);
+        }
+
+        try {
+            if ($zip->numFiles > self::MAX_ENTRIES) {
+                throw new \RuntimeException($GLOBALS['strHtml5ZipTooManyEntries']);
+            }
+
+            $totalSize = 0;
+            for ($index = 0; $index < $zip->numFiles; $index++) {
+                $entry = $zip->statIndex($index);
+                if ($entry === false || !isset($entry['size']) || $entry['size'] < 0 || $entry['size'] > self::MAX_UNCOMPRESSED_SIZE - $totalSize) {
+                    throw new \RuntimeException($GLOBALS['strHtml5ZipTooLarge']);
+                }
+                $totalSize += $entry['size'];
+            }
+        } finally {
+            $zip->close();
+        }
     }
 
     /**
@@ -160,18 +198,23 @@ EOF;
      */
     public function copyToWebdir()
     {
-        foreach ($this->mountManager->listContents('src://', true) as $entry) {
-            if ('file' !== $entry['type'] || empty(self::$extensions[strtolower($entry['extension'])])) {
+        foreach ($this->source->listContents('', true) as $entry) {
+            if (!$entry->isFile() || empty(self::$extensions[strtolower(pathinfo($entry->path(), PATHINFO_EXTENSION))])) {
                 continue;
             }
 
-            $srcPath = "src://{$entry['path']}";
-            $dstPath = "dst://{$this->hash}/{$entry['path']}";
+            $srcPath = $entry->path();
+            $dstPath = "{$this->hash}/{$srcPath}";
 
-            if ('index.html' === $entry['basename']) {
-                $this->mountManager->put($dstPath, $this->alterHtml($this->mountManager->read($srcPath)));
+            if ('index.html' === basename($entry->path())) {
+                $this->destination->write($dstPath, $this->alterHtml($this->source->read($srcPath)));
             } else {
-                $this->mountManager->putStream($dstPath, $this->mountManager->readStream($srcPath));
+                $stream = $this->source->readStream($srcPath);
+                try {
+                    $this->destination->writeStream($dstPath, $stream);
+                } finally {
+                    fclose($stream);
+                }
             }
         }
 
@@ -203,7 +246,7 @@ EOF;
      */
     private function parseSize()
     {
-        $html = $this->mountManager->read('src://index.html');
+        $html = $this->source->read('index.html');
 
         foreach ($this->getSortedParsers() as $parser) {
             $size = $parser->parseSize($html);
@@ -213,6 +256,9 @@ EOF;
                 return;
             }
         }
+
+        $this->width = null;
+        $this->height = null;
     }
 
     /**
@@ -263,9 +309,15 @@ EOF;
      */
     private function verifyContent()
     {
-        foreach ($this->mountManager->listContents('src://', true) as $entry) {
-            if ('file' === $entry['type'] && !isset(self::$extensions[strtolower($entry['extension'])])) {
-                throw new \RuntimeException(sprintf($GLOBALS['strHtml5InvalidFileType'], $entry['basename']));
+        foreach ($this->source->listContents('', true) as $entry) {
+            if (!$entry->isFile()) {
+                continue;
+            }
+
+            $fileName = basename($entry->path());
+
+            if (!isset(self::$extensions[strtolower(pathinfo($fileName, PATHINFO_EXTENSION))]) || preg_match(self::SCRIPT_EXTENSIONS_REGEX, $fileName)) {
+                throw new \RuntimeException(sprintf($GLOBALS['strHtml5InvalidFileType'], $fileName));
             }
         }
     }
@@ -277,14 +329,12 @@ EOF;
      */
     private static function stripMacOsDir(Filesystem $filesystem)
     {
-        try {
-            $macOsDir = $filesystem->getMetadata('__MACOSX');
-
-            if (false !== $macOsDir && 'dir' === $macOsDir['type']) {
-                $filesystem->deleteDir('__MACOSX');
+        foreach ($filesystem->listContents('__MACOSX', true)->toArray() as $entry) {
+            if ($entry->isFile()) {
+                $filesystem->delete($entry->path());
             }
-        } catch (FileNotFoundException) {
         }
+        $filesystem->deleteDirectory('__MACOSX');
     }
 
     /**
@@ -300,15 +350,14 @@ EOF;
     {
         $htmls = [];
         foreach ($filesystem->listContents('', true) as $entry) {
-            if ('file' !== $entry['type'] || 'html' !== $entry['extension']) {
+            if (!$entry->isFile() || 'html' !== pathinfo($entry->path(), PATHINFO_EXTENSION)) {
                 continue;
             }
 
-            if (!isset($htmls[$entry['basename']])) {
-                $htmls[$entry['basename']] = [];
-            }
+            $htmls[basename($entry->path())] ??= [];
 
-            $htmls[$entry['basename']][] = $entry['dirname'];
+            $dirname = dirname($entry->path());
+            $htmls[basename($entry->path())][] = '.' === $dirname ? '' : $dirname;
         }
 
         if (isset($htmls['index.html'])) {
@@ -323,7 +372,7 @@ EOF;
         $fileName = key($htmls);
         if (1 === count($htmls) && 1 === count($htmls[$fileName])) {
             $dir = current($htmls[$fileName]);
-            $filesystem->rename("{$dir}/{$fileName}", "{$dir}/index.html");
+            $filesystem->move("{$dir}/{$fileName}", "{$dir}/index.html");
 
             return $dir;
         }
@@ -342,7 +391,7 @@ EOF;
     {
         ksort($this->parsers);
 
-        $sortedParsers = call_user_func_array('array_merge', $this->parsers);
+        $sortedParsers = call_user_func_array(array_merge(...), $this->parsers);
 
         foreach ($sortedParsers as $parser) {
             yield $parser;

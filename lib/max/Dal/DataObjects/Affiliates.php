@@ -40,9 +40,6 @@ class DataObjects_Affiliates extends DB_DataObjectCommon
     public $email;                           // VARCHAR(64) => openads_varchar => 130
     public $website;                         // VARCHAR(255) => openads_varchar => 2
     public $updated;                         // DATETIME() => openads_datetime => 142
-    public $oac_country_code;                // CHAR(2) => openads_char => 130
-    public $oac_language_id;                 // INT(11) => openads_int => 1
-    public $oac_category_id;                 // INT(11) => openads_int => 1
     public $account_id;                      // MEDIUMINT(9) => openads_mediumint => 1
 
     /* Static get */
@@ -57,7 +54,6 @@ class DataObjects_Affiliates extends DB_DataObjectCommon
         'mnemonic' => '',
         'email' => '',
         'updated' => '%DATE_TIME%',
-        'oac_country_code' => '',
     ];
 
     /* the code above is auto generated do not remove the tag below */
@@ -105,12 +101,11 @@ class DataObjects_Affiliates extends DB_DataObjectCommon
         if ($doAgency->getRowCount() == 1) {
             $doAgency->fetch();
             return $doAgency->account_id;
-        } else {
-            // Could not find the owning manager
-            // account ID, return the ID of the
-            // admin account instead
-            return OA_Dal_ApplicationVariables::get('admin_account_id');
         }
+        // Could not find the owning manager
+        // account ID, return the ID of the
+        // admin account instead
+        return OA_Dal_ApplicationVariables::get('admin_account_id');
     }
 
     /**
@@ -190,9 +185,10 @@ class DataObjects_Affiliates extends DB_DataObjectCommon
      */
     public function delete($useWhere = false, $cascade = true, $parentid = null)
     {
+        $accountIds = $this->getAccountIdsForDeletion($useWhere);
         $result = parent::delete($useWhere, $cascade, $parentid);
         if ($result) {
-            $this->deleteAccount();
+            $this->deleteAccount($accountIds);
         }
 
         return $result;

@@ -56,17 +56,17 @@
         <ul class='tableFilters alignRight'>
             <li>
                 <div class='label'>
-                    Show
+                    {t str=Show}
                 </div>
 
                 <div class='dropDown'>
-                    <span><span>{if $hideinactive}Active banners{else}All banners{/if}</span></span>
+                    <span><span>{if $hideinactive}{t str=ActiveBanners}{else}{t str=AllBanners}{/if}</span></span>
 
                     <div class='panel'>
                         <div>
                             <ul>
-                                <li><a href='campaign-banners.php?clientid={$clientId}&amp;campaignid={$campaignId}&amp;hideinactive=0'>All banners</a></li>
-                                <li><a href='campaign-banners.php?clientid={$clientId}&amp;campaignid={$campaignId}&amp;hideinactive=1'>Active banners</a></li>
+                                <li><a href='campaign-banners.php?clientid={$clientId}&amp;campaignid={$campaignId}&amp;hideinactive=0'>{t str=AllBanners}</a></li>
+                                <li><a href='campaign-banners.php?clientid={$clientId}&amp;campaignid={$campaignId}&amp;hideinactive=1'>{t str=ActiveBanners}</a></li>
                             </ul>
                         </div>
                     </div>
@@ -155,9 +155,9 @@
                 {/if}
                 <td>
                   {if $canEdit}
-                      <a href='banner-edit.php?clientid={$clientId}&campaignid={$campaignId}&bannerid={$bannerId}' class='inlineIcon {ox_banner_icon type=$banner.type active=$banner.active}'>{$banner.description|escape:html}</a>
+                      <a href='banner-edit.php?clientid={$clientId}&campaignid={$campaignId}&bannerid={$bannerId}' class='inlineIcon {ox_banner_icon type=$banner.type active=$banner.active}'><bdi>{$banner.description|escape:html}</bdi></a>
                     {else}
-                      <span class='inlineIcon {ox_banner_icon type=$banner.type active=$banner.active}'>{$banner.description|escape:html}</span>
+                      <span class='inlineIcon {ox_banner_icon type=$banner.type active=$banner.active}'><bdi>{$banner.description|escape:html}</bdi></span>
                     {/if}
                   {ox_entity_id type="Banner" id=$bannerId}
                 </td>
@@ -169,6 +169,11 @@
                 </td>
                 <td class='alignRight verticalActions'>
                     <ul class='rowActions'>
+                      {if $banner.previewWidth}
+                        <li>
+                            <a href='banner-htmlpreview.php?bannerid={$bannerId}' target='_new' onclick="return openWindow('banner-htmlpreview.php?bannerid={$bannerId}', '', 'status=no,scrollbars=no,resizable=no,width={$banner.previewWidth},height={$banner.previewHeight}');" class='inlineIcon iconZoom'>{t str=ShowBanner}</a>
+                        </li>
+                      {/if}
                       {if $canACL}
                         <li>
                             <a href='banner-acl.php?clientid={$clientId}&amp;campaignid={$campaignId}&amp;bannerid={$bannerId}' class='inlineIcon iconBannerApplyLimitations'>{t str=ACL}</a>
@@ -196,14 +201,14 @@
                             </tr>
                             {/if}
                             <tr>
-                                <th>{t str=Url}</th>
+                                <th>{t str=URL}</th>
                                 <td>
                                 {if $banner.url_trimmed}
-                                    <span title="{$banner.url|escape}">
+                                    <span title="{$banner.url|escape}" dir="ltr">
                                         {$banner.url_trimmed|escape}
                                     </span>
                                 {else}
-                                    {$banner.url|escape}
+                                    <span dir="ltr">{$banner.url|escape}</span>
                                 {/if}
                                 </td>
                             </tr>

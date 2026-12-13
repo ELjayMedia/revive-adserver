@@ -75,6 +75,65 @@ class OA_Dll_BannerTest extends DllUnitTestCase
         DataGenerator::cleanUp();
     }
 
+    public function testIsStorageTypeAllowed()
+    {
+        $allowedBanners = $GLOBALS['_MAX']['CONF']['allowedBanners'];
+        $types = ['web' => 'web', 'sql' => 'sql', 'url' => 'url', 'html' => 'html', 'txt' => 'text'];
+
+        try {
+            foreach ($types as $storageType => $configKey) {
+                $GLOBALS['_MAX']['CONF']['allowedBanners'] = array_fill_keys(array_values($types), false);
+
+                $this->assertFalse(OA_Dll_Banner::isStorageTypeAllowed($storageType));
+                $this->assertTrue(OA_Dll_Banner::isStorageTypeAllowed($storageType, $storageType));
+
+                $otherType = $storageType === 'web' ? 'sql' : 'web';
+                $this->assertFalse(OA_Dll_Banner::isStorageTypeAllowed($storageType, $otherType));
+
+                $GLOBALS['_MAX']['CONF']['allowedBanners'][$configKey] = true;
+                $this->assertEqual(OA_Dll_Banner::getAllowedStorageTypes(), [$storageType]);
+                $this->assertTrue(OA_Dll_Banner::isStorageTypeAllowed($storageType));
+                $this->assertTrue(OA_Dll_Banner::isStorageTypeAllowed($storageType, $otherType));
+            }
+
+            foreach (['', 'unknown', null, [], ['sql']] as $invalidType) {
+                $this->assertFalse(OA_Dll_Banner::isStorageTypeAllowed($invalidType));
+            }
+        } finally {
+            $GLOBALS['_MAX']['CONF']['allowedBanners'] = $allowedBanners;
+        }
+    }
+
+    public function testStorageTypeRestrictions()
+    {
+        $allowedBanners = $GLOBALS['_MAX']['CONF']['allowedBanners'];
+        $dllBanner = new OA_Dll_Banner();
+        $banner = new OA_Dll_BannerInfo();
+        $banner->campaignId = DataGenerator::generateOne('campaigns', true);
+        $banner->storageType = 'url';
+
+        try {
+            $GLOBALS['_MAX']['CONF']['allowedBanners']['url'] = false;
+            $this->assertFalse($dllBanner->_validate($banner));
+
+            $GLOBALS['_MAX']['CONF']['allowedBanners']['url'] = true;
+            $this->assertTrue($dllBanner->_validate($banner));
+
+            $doBanner = OA_Dal::factoryDO('banners');
+            $doBanner->campaignid = $banner->campaignId;
+            $doBanner->storagetype = 'url';
+            $banner->bannerId = DataGenerator::generateOne($doBanner);
+
+            // Existing banners keep their type even if it is disabled or another type is submitted.
+            $GLOBALS['_MAX']['CONF']['allowedBanners']['url'] = false;
+            $banner->storageType = 'sql';
+            $this->assertTrue($dllBanner->_validate($banner));
+            $this->assertEqual($banner->storageType, 'url');
+        } finally {
+            $GLOBALS['_MAX']['CONF']['allowedBanners'] = $allowedBanners;
+        }
+    }
+
     /**
      * A method to test Add, Modify and Delete.
      */
@@ -255,6 +314,41 @@ class OA_Dll_BannerTest extends DllUnitTestCase
         );
 
         $dllBannerPartialMock->tally();
+    }
+
+    public function testGetLinkedBannersByZone()
+    {
+        $zoneId = DataGenerator::generateOne('zones', true);
+        $otherZoneId = DataGenerator::generateOne('zones', true);
+        $bannerId = DataGenerator::generateOne('banners', true);
+        $otherBannerId = DataGenerator::generateOne('banners', true);
+
+        $doAdZone = OA_Dal::factoryDO('ad_zone_assoc');
+        $doAdZone->zone_id = $zoneId;
+        $doAdZone->ad_id = $bannerId;
+        DataGenerator::generateOne($doAdZone);
+
+        $doAdZone = OA_Dal::factoryDO('ad_zone_assoc');
+        $doAdZone->zone_id = $otherZoneId;
+        $doAdZone->ad_id = $otherBannerId;
+        DataGenerator::generateOne($doAdZone);
+
+        $dllBanner = new PartialMockOA_Dll_Banner($this);
+        $dllBanner->setReturnValue('checkPermissions', true);
+        $dllBanner->expectCallCount('checkPermissions', 1);
+
+        $aBannerList = null;
+        $this->assertTrue($dllBanner->getLinkedBannersByZone($zoneId, $aBannerList));
+        $this->assertEqual(count($aBannerList), 1);
+        $this->assertEqual($aBannerList[0]->bannerId, $bannerId);
+        $this->assertNotEqual($aBannerList[0]->bannerId, $otherBannerId);
+
+        $aBannerList = null;
+        $invalidIdDllBanner = new OA_Dll_Banner();
+        $this->assertFalse($invalidIdDllBanner->getLinkedBannersByZone(-1, $aBannerList));
+        $this->assertEqual($aBannerList, []);
+        $this->assertEqual($invalidIdDllBanner->getLastError(), 'Unknown zoneId Error');
+        $dllBanner->tally();
     }
 
     /**

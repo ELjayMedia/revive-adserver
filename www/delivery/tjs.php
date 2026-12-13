@@ -51,7 +51,8 @@ $conf = mergeConfigFiles($realconf, $conf);
 }
 if (!empty($conf)) {
 return $fixMysqli($conf);
-} elseif ($configFile === '.plugin') {
+}
+if ($configFile === '.plugin') {
 $pluginType = basename($configPath);
 $defaultConfig = MAX_PATH . '/plugins/' . $pluginType . '/default.plugin.conf.php';
 $conf = @parse_ini_file($defaultConfig, $sections);
@@ -81,9 +82,7 @@ function mergeConfigFiles($realConfig, $fakeConfig)
 {
 foreach ($fakeConfig as $key => $value) {
 if (is_array($value)) {
-if (!isset($realConfig[$key])) {
-$realConfig[$key] = [];
-}
+$realConfig[$key] ??= [];
 $realConfig[$key] = mergeConfigFiles($realConfig[$key], $value);
 } elseif (isset($realConfig[$key]) && is_array($realConfig[$key])) {
 $realConfig[$key][0] = $value;
@@ -149,7 +148,7 @@ $phpMemoryLimitInBytes = OX_getMemoryLimitSizeInBytes();
 if ($phpMemoryLimitInBytes == -1) {
 return true;
 }
-return !($setMemory > $phpMemoryLimitInBytes && @ini_set('memory_limit', $setMemory) === false);
+return $setMemory <= $phpMemoryLimitInBytes || @ini_set('memory_limit', $setMemory) !== false;
 }
 
 
@@ -220,9 +219,7 @@ define('RV_PATH', MAX_PATH);
 if (!defined('LIB_PATH')) {
 define('LIB_PATH', MAX_PATH . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'OX');
 }
-if (!(isset($GLOBALS['_MAX']['CONF']))) {
-$GLOBALS['_MAX']['CONF'] = parseDeliveryIniFile();
-}
+$GLOBALS['_MAX']['CONF'] ??= parseDeliveryIniFile();
 setupConfigVariables();
 }
 function OA_setTimeZone($timezone)
@@ -241,14 +238,16 @@ OA_setTimeZone($tz);
 }
 function OX_getHostName()
 {
-if (!empty($_SERVER['HTTP_HOST'])) {
-$host = explode(':', $_SERVER['HTTP_HOST']);
-$host = $host[0];
-} elseif (!empty($_SERVER['SERVER_NAME'])) {
-$host = explode(':', $_SERVER['SERVER_NAME']);
-$host = $host[0];
+foreach (['HTTP_HOST', 'SERVER_NAME'] as $key) {
+if (empty($_SERVER[$key]) || !is_string($_SERVER[$key])) {
+continue;
 }
+$host = explode(':', $_SERVER[$key])[0];
+if (preg_match('/^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?$/iD', $host)) {
 return $host;
+}
+}
+return '';
 }
 function OX_getHostNameWithPort()
 {
@@ -316,9 +315,7 @@ return true;
 }
 function MAX_cookieAdd($name, $value, $expire = 0)
 {
-if (!isset($GLOBALS['_MAX']['COOKIE']['CACHE'])) {
-$GLOBALS['_MAX']['COOKIE']['CACHE'] = [];
-}
+$GLOBALS['_MAX']['COOKIE']['CACHE'] ??= [];
 $GLOBALS['_MAX']['COOKIE']['CACHE'][$name] = [$value, $expire];
 }
 function MAX_cookieSetViewerIdAndRedirect($viewerId)
@@ -465,9 +462,7 @@ MAX_cookieAdd("_{$conf['var']['block' . $type]}[{$id}]", MAX_commonGetTimeNow(),
 function MAX_cookieClientCookieSet($name, $value, $expires, $path = '/', $domain = null, $secure = null, $httpOnly = false, $sameSite = 'none')
 {
 if (isset($GLOBALS['_OA']['invocationType']) && $GLOBALS['_OA']['invocationType'] == 'xmlrpc') {
-if (!isset($GLOBALS['_OA']['COOKIE']['XMLRPC_CACHE'])) {
-$GLOBALS['_OA']['COOKIE']['XMLRPC_CACHE'] = [];
-}
+$GLOBALS['_OA']['COOKIE']['XMLRPC_CACHE'] ??= [];
 $GLOBALS['_OA']['COOKIE']['XMLRPC_CACHE'][$name] = [$value, $expires];
 } else {
 $secure ??= !empty($GLOBALS['_MAX']['SSL_REQUEST']);
@@ -669,7 +664,8 @@ return false;
 if (is_int($mask)) {
 if ($mask > 32 || $mask <= 0) {
 return false;
-} elseif ($mask == 32) {
+}
+if ($mask == 32) {
 $mask = ~0;
 } else {
 $mask = ~((1 << (32 - $mask)) - 1);
@@ -1342,9 +1338,8 @@ $query = "
 $rAd = OA_Dal_Delivery_query($query);
 if (!OA_Dal_Delivery_isValidResult($rAd)) {
 return (defined('OA_DELIVERY_CACHE_FUNCTION_ERROR')) ? OA_DELIVERY_CACHE_FUNCTION_ERROR : null;
-} else {
-return (OA_Dal_Delivery_fetchAssoc($rAd));
 }
+return (OA_Dal_Delivery_fetchAssoc($rAd));
 }
 function OA_Dal_Delivery_getChannelLimitations($channelid)
 {
@@ -1376,12 +1371,11 @@ $rCreative = OA_Dal_Delivery_query("
     ");
 if (!OA_Dal_Delivery_isValidResult($rCreative)) {
 return (defined('OA_DELIVERY_CACHE_FUNCTION_ERROR')) ? OA_DELIVERY_CACHE_FUNCTION_ERROR : null;
-} else {
+}
 $aResult = OA_Dal_Delivery_fetchAssoc($rCreative);
 $aResult['contents'] = OX_unescapeBlob($aResult['contents']);
 $aResult['t_stamp'] = strtotime($aResult['t_stamp'] . ' GMT');
 return ($aResult);
-}
 }
 function OA_Dal_Delivery_getTracker($trackerid)
 {
@@ -1405,9 +1399,8 @@ $rTracker = OA_Dal_Delivery_query("
     ");
 if (!OA_Dal_Delivery_isValidResult($rTracker)) {
 return (defined('OA_DELIVERY_CACHE_FUNCTION_ERROR')) ? OA_DELIVERY_CACHE_FUNCTION_ERROR : null;
-} else {
-return (OA_Dal_Delivery_fetchAssoc($rTracker));
 }
+return (OA_Dal_Delivery_fetchAssoc($rTracker));
 }
 function OA_Dal_Delivery_getTrackerLinkedCreatives($trackerid = null)
 {
@@ -1434,13 +1427,12 @@ $rCreatives = OA_Dal_Delivery_query("
     ");
 if (!OA_Dal_Delivery_isValidResult($rCreatives)) {
 return (defined('OA_DELIVERY_CACHE_FUNCTION_ERROR')) ? OA_DELIVERY_CACHE_FUNCTION_ERROR : null;
-} else {
+}
 $output = [];
 while ($aRow = OA_Dal_Delivery_fetchAssoc($rCreatives)) {
 $output[$aRow['ad_id']] = $aRow;
 }
 return $output;
-}
 }
 function OA_Dal_Delivery_getTrackerVariables($trackerid)
 {
@@ -1464,13 +1456,12 @@ $rVariables = OA_Dal_Delivery_query("
     ");
 if (!OA_Dal_Delivery_isValidResult($rVariables)) {
 return (defined('OA_DELIVERY_CACHE_FUNCTION_ERROR')) ? OA_DELIVERY_CACHE_FUNCTION_ERROR : null;
-} else {
+}
 $output = [];
 while ($aRow = OA_Dal_Delivery_fetchAssoc($rVariables)) {
 $output[$aRow['variable_id']] = $aRow;
 }
 return $output;
-}
 }
 function OA_Dal_Delivery_getMaintenanceInfo()
 {
@@ -1484,10 +1475,9 @@ $result = OA_Dal_Delivery_query("
     ");
 if (!OA_Dal_Delivery_isValidResult($result)) {
 return (defined('OA_DELIVERY_CACHE_FUNCTION_ERROR')) ? OA_DELIVERY_CACHE_FUNCTION_ERROR : null;
-} else {
+}
 $result = OA_Dal_Delivery_fetchAssoc($result);
 return $result['maintenance_timestamp'];
-}
 }
 function OA_Dal_Delivery_buildQuery($part, $lastpart, $precondition)
 {
@@ -2134,7 +2124,7 @@ $jscode = preg_replace("/\{m3_trackervariable:(.+?)\}/", "\"+max_trv['{$trackerJ
 $buffer .= "\n" . preg_replace('/^/m', "\t", $jscode) . "\n";
 }
 if (empty($buffer)) {
-$buffer = "document.write(\"\");";
+return "document.write(\"\");";
 }
 return $buffer;
 }
@@ -2238,6 +2228,10 @@ case 'int':
 case 'numeric':
 $value = preg_replace('/[^0-9.]/', '', $value);
 $value = (float) $value;
+if (!is_finite($value)) {
+unset($aVariables[$aVariable['variable_id']]);
+continue 2;
+}
 break;
 case 'date':
 if (!empty($value)) {
@@ -2323,9 +2317,7 @@ return $okToLog;
 }
 function MAX_Delivery_log_getArrGetVariable(string $name, ?array $array = null)
 {
-if (null === $array) {
-$array = $_GET;
-}
+$array ??= $_GET;
 $varName = $GLOBALS['_MAX']['CONF']['var'][$name] ?? $name;
 if (!isset($array[$varName])) {
 return [];
@@ -2408,11 +2400,9 @@ function MAX_commonGetDeliveryUrl($file = '')
 {
 $conf = $GLOBALS['_MAX']['CONF'];
 if ($GLOBALS['_MAX']['SSL_REQUEST']) {
-$url = MAX_commonConstructSecureDeliveryUrl($file);
-} else {
-$url = MAX_commonConstructDeliveryUrl($file);
+return MAX_commonConstructSecureDeliveryUrl($file);
 }
-return $url;
+return MAX_commonConstructDeliveryUrl($file);
 }
 function MAX_commonConstructDeliveryUrl($file, bool $secure = false)
 {
@@ -2436,9 +2426,8 @@ function MAX_commonConstructPartialDeliveryUrl($file, $ssl = false)
 $conf = $GLOBALS['_MAX']['CONF'];
 if ($ssl) {
 return '//' . $conf['webpath']['deliverySSL'] . '/' . $file;
-} else {
-return '//' . $conf['webpath']['delivery'] . '/' . $file;
 }
+return '//' . $conf['webpath']['delivery'] . '/' . $file;
 }
 function MAX_commonRemoveSpecialChars(&$var)
 {
@@ -2448,71 +2437,30 @@ $var = strip_tags($var);
 $var = str_replace(["\n", "\r"], ['', ''], $var);
 $var = trim($var);
 } else {
-array_walk($var, 'MAX_commonRemoveSpecialChars');
+array_walk($var, MAX_commonRemoveSpecialChars(...));
 }
 }
 }
-function MAX_commonConvertEncoding($content, $toEncoding, $fromEncoding = 'UTF-8', $aExtensions = null)
+function MAX_commonConvertEncoding($content, $toEncoding, $fromEncoding = 'UTF-8')
 {
 if (($toEncoding == $fromEncoding) || empty($toEncoding)) {
 return $content;
 }
-$aExtensions ??= ['intl', 'iconv', 'mbstring', 'xml'];
 if (is_array($content)) {
 foreach ($content as $key => $value) {
-$content[$key] = MAX_commonConvertEncoding($value, $toEncoding, $fromEncoding, $aExtensions);
+$content[$key] = MAX_commonConvertEncoding($value, $toEncoding, $fromEncoding);
 }
 return $content;
 }
+$aliases = ['WINDOWS-1251' => 'CP1251', 'WINDOWS-1255' => 'CP1255'];
 $toEncoding = strtoupper($toEncoding);
 $fromEncoding = strtoupper($fromEncoding);
-$aMap = [
-'intl' => [
-'WINDOWS-1251' => 'CP1251',
-'WINDOWS-1255' => 'CP1255',
-],
-'mbstring' => [
-'WINDOWS-1255' => 'ISO-8859-8',
-],
-'xml' => [
-'ISO-8859-15' => 'ISO-8859-1',
-],
-];
-$converted = false;
-foreach ($aExtensions as $extension) {
-if (false !== $converted) {
-break;
-}
-$mappedFromEncoding = $aMap[$extension][$fromEncoding] ?? $fromEncoding;
-$mappedToEncoding = $aMap[$extension][$toEncoding] ?? $toEncoding;
-switch ($extension) {
-case 'iconv':
-if (function_exists('iconv')) {
-$converted = @iconv($mappedFromEncoding, $mappedToEncoding, $content);
-}
-break;
-case 'intl':
-if (class_exists('UConverter')) {
-$converted = Uconverter::transcode($content, $mappedToEncoding, $mappedFromEncoding);
-}
-break;
-case 'mbstring':
-if (function_exists('mb_convert_encoding')) {
-$converted = @mb_convert_encoding($content, $mappedToEncoding, $mappedFromEncoding);
-}
-break;
-case 'xml':
-if (function_exists('utf8_encode')) {
-if ($mappedToEncoding == 'UTF-8' && $mappedFromEncoding == 'ISO-8859-1') {
-$converted = @utf8_encode($content);
-} elseif ($mappedToEncoding == 'ISO-8859-1' && $mappedFromEncoding == 'UTF-8') {
-$converted = @utf8_decode($content);
-}
-}
-break;
-}
-return $converted ?: $content;
-}
+$converted = UConverter::transcode(
+$content,
+$aliases[$toEncoding] ?? $toEncoding,
+$aliases[$fromEncoding] ?? $fromEncoding,
+);
+return $converted === false ? $content : $converted;
 }
 function MAX_commonSendContentTypeHeader($type = 'text/html', $charset = null)
 {
@@ -2538,9 +2486,8 @@ $a[$k] = MAX_commonAddslashesRecursive($v);
 }
 reset($a);
 return ($a);
-} else {
-return is_null($a) ? null : addslashes($a);
 }
+return is_null($a) ? null : addslashes($a);
 }
 function MAX_commonRegisterGlobalsArray($args = [])
 {
@@ -2584,9 +2531,8 @@ $convert .= $dec;
 }
 $convert = '{obfs:' . $convert . '}';
 return ($convert);
-} else {
-return $string;
 }
+return $string;
 }
 function MAX_commonDecrypt($string)
 {
@@ -2601,9 +2547,8 @@ $dec = chr($dec);
 $convert .= $dec;
 }
 return ($convert);
-} else {
-return ($string);
 }
+return ($string);
 }
 function MAX_commonInitVariables()
 {
@@ -2613,9 +2558,9 @@ if (isset($withText) && !isset($withtext)) {
 $withtext = $withText;
 }
 $withtext = (isset($withtext) && is_numeric($withtext) ? $withtext : 0);
-$ct0 ??= '';
+$ct0 = isset($ct0) && is_string($ct0) && preg_match('~^https?://(?!.*&(?:[a-z0-9]+;|quot))[a-z0-9._\~:/?@!$&()*+,;=%\[\]-]+$~Di', $ct0) ? $ct0 : '';
 $context ??= [];
-$target = (isset($target) && (!empty($target)) && (!strpos($target, chr(32))) ? $target : '');
+$target = isset($target) && is_string($target) && preg_match('#^[a-z0-9_]+$#Di', $target) ? $target : '';
 $charset = (isset($charset) && (!empty($charset)) && (!strpos($charset, chr(32))) ? $charset : 'UTF-8');
 $bannerid = (isset($bannerid) && is_numeric($bannerid) ? $bannerid : '');
 $campaignid = (isset($campaignid) && is_numeric($campaignid) ? $campaignid : '');
@@ -2648,9 +2593,7 @@ $clientid = $matches[2];
 break;
 }
 }
-if (!isset($clientid)) {
-$clientid = '';
-}
+$clientid ??= '';
 if (empty($campaignid)) {
 $campaignid = $clientid;
 }
@@ -2703,9 +2646,7 @@ echo "GIF89a\001\0\001\0\200\0\0\377\377\377\0\0\0!\371\004\0\0\0\0\0,\0\0\0\0\0
 }
 function MAX_commonGetTimeNow()
 {
-if (!isset($GLOBALS['_MAX']['NOW'])) {
-$GLOBALS['_MAX']['NOW'] = time();
-}
+$GLOBALS['_MAX']['NOW'] ??= time();
 return $GLOBALS['_MAX']['NOW'];
 }
 function MAX_getRandomNumber($length = 10)
@@ -2877,10 +2818,9 @@ function OX_Delivery_Common_getFunctionFromComponentIdentifier($identifier, $hoo
 if (preg_match('/[^a-zA-Z0-9:]/', $identifier)) {
 if (PHP_SAPI === 'cli') {
 exit(1);
-} else {
+}
 MAX_sendStatusCode(400);
 exit;
-}
 }
 $aInfo = explode(':', $identifier);
 $functionName = 'Plugin_' . implode('_', $aInfo) . '_Delivery' . (empty($hook) ? '' : '_' . $hook);
@@ -2901,35 +2841,52 @@ $functionName .= '_' . $hook;
 }
 return $functionName;
 }
-function OX_Delivery_Common_getClickSignature(int $adId, int $zoneId, string $data): string
+function OX_Delivery_Common_getSignature(array $aSecrets, string $data): string
 {
 if (empty($GLOBALS['_MAX']['CONF']['delivery']['secret'])) {
 throw new InvalidArgumentException('Empty delivery secret');
 }
-$secret = implode("\t", [
-base64_decode($GLOBALS['_MAX']['CONF']['delivery']['secret']),
-$adId,
-$zoneId,
-]);
+array_unshift($aSecrets, base64_decode($GLOBALS['_MAX']['CONF']['delivery']['secret']));
 return hash_hmac(
 'sha256',
 $data,
-$secret,
+implode("\t", $aSecrets),
 );
 }
 function OX_Delivery_Common_checkClickSignature(int $adId, int $zoneId, string $dest): bool
 {
 $aConf = $GLOBALS['_MAX']['CONF'];
-$sig = $_REQUEST[$aConf['var']['signature']] ?? '';
-$ts = (int) ($_REQUEST[$aConf['var']['timestamp']] ?? 0);
+$sig = $_GET[$aConf['var']['signature']] ?? '';
+$ts = (int) ($_GET[$aConf['var']['timestamp']] ?? 0);
 $validity = (int) ($aConf['delivery']['clickUrlValidity'] ?? 0);
-if (!preg_match('#^https?://#', $dest)) {
+if (!is_string($sig) || !preg_match('#^https?://#', $dest)) {
 return false;
 }
-if ($sig === OX_Delivery_Common_getClickSignature($adId, $zoneId, $dest)) {
+if (hash_equals(OX_Delivery_Common_getSignature([$adId, $zoneId], $dest), $sig)) {
 return true;
 }
-if (empty($ts) || $sig !== OX_Delivery_Common_getClickSignature($adId, $zoneId, (string) $ts)) {
+if (empty($ts) || !hash_equals(OX_Delivery_Common_getSignature([$adId, $zoneId], (string) $ts), $sig)) {
+return false;
+}
+return $ts <= MAX_commonGetTimeNow() && $ts + $validity >= MAX_commonGetTimeNow();
+}
+function OX_Delivery_Common_checkLogSignature($adId, $zoneId): bool
+{
+if (!is_string($adId) || !is_string($zoneId)) {
+return false;
+}
+$aConf = $GLOBALS['_MAX']['CONF'];
+$sig = $_GET[$aConf['var']['signature']] ?? null;
+if (!is_string($sig)) {
+return false;
+}
+$ts = (int) ($_GET[$aConf['var']['timestamp']] ?? 0);
+$validity = (int) ($aConf['delivery']['logUrlValidity'] ?? 0);
+$aSecrets = ['lg', $adId, $zoneId];
+if (empty($ts)) {
+return hash_equals(OX_Delivery_Common_getSignature($aSecrets, ''), $sig);
+}
+if (!hash_equals(OX_Delivery_Common_getSignature($aSecrets, (string) $ts), $sig)) {
 return false;
 }
 return $ts <= MAX_commonGetTimeNow() && $ts + $validity >= MAX_commonGetTimeNow();
@@ -2992,9 +2949,7 @@ if ($aCacheVar['cache_name'] != $name) {
 OX_Delivery_logMessage("Cache ERROR: {$name} != {$aCacheVar['cache_name']}", 7);
 return false;
 }
-if ($expiryTime === null) {
-$expiryTime = $GLOBALS['OA_Delivery_Cache']['expiry'];
-}
+$expiryTime ??= $GLOBALS['OA_Delivery_Cache']['expiry'];
 $now = MAX_commonGetTimeNow();
 if ((isset($aCacheVar['cache_time']) && $aCacheVar['cache_time'] + $expiryTime < $now)
 || (isset($aCacheVar['cache_expire']) && $aCacheVar['cache_expire'] < $now)) {
@@ -3256,6 +3211,14 @@ $string = addcslashes($string, "\\/\"\n\r\t");
 $string = str_replace("\x08", "\\b", $string);
 $string = str_replace("\x0C", "\\f", $string);
 return '"' . $string . '"';
+}
+function MAX_javascriptEncodeString($string)
+{
+return preg_replace_callback(
+'#[\x00-\x1F\x22\x26\x27\x3C\x3E\x5C\x7F]#',
+fn($m) => sprintf('\\x%02X', ord($m[0])),
+(string) $string,
+);
 }
 MAX_commonSetNoCacheHeaders();
 MAX_commonRegisterGlobalsArray(['trackerid', 'inherit', 'append']);

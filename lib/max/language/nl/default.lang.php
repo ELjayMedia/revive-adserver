@@ -703,7 +703,6 @@ $GLOBALS['strZoneProbListChainLoop'] = "Het volgen van de zone-ketting zou leide
 $GLOBALS['strSelectZoneType'] = "Kies alstublieft wat u wilt koppelen aan deze zone";
 $GLOBALS['strLinkedBanners'] = "Koppel individuele banners";
 $GLOBALS['strCampaignDefaults'] = "Koppeling banners via bovenliggende campagne";
-$GLOBALS['strLinkedCategories'] = "Koppeling banners via categorie";
 $GLOBALS['strWithXBanners'] = "%d banner(s)";
 $GLOBALS['strRawQueryString'] = "Sleutelwoord";
 $GLOBALS['strIncludedBanners'] = "Gekoppelde banners";
@@ -775,7 +774,13 @@ $GLOBALS['strLimitations'] = "Uitleveringsregels";
 $GLOBALS['strWorksheets'] = "Werkbladen";
 
 // Admin_UI_Fields
+$GLOBALS['strShow'] = "Toon";
 $GLOBALS['strAllAdvertisers'] = "Alle adverteerders";
+$GLOBALS['strActiveAdvertisers'] = "Actieve adverteerders";
+$GLOBALS['strAllCampaigns'] = "Alle campagnes";
+$GLOBALS['strActiveCampaigns'] = "Actieve campagnes";
+$GLOBALS['strAllBanners'] = "Alle banners";
+$GLOBALS['strActiveBanners'] = "Actieve banners";
 $GLOBALS['strAnonAdvertisers'] = "Anonieme adverteerders";
 $GLOBALS['strAllPublishers'] = "Alle websites";
 $GLOBALS['strAnonPublishers'] = "Anonieme websites";
@@ -852,6 +857,7 @@ $GLOBALS['strXPositiveWholeNumberField'] = "%s moet een positief geheel getal zi
 $GLOBALS['strInvalidWebsiteURL'] = "Ongeldige Website URL";
 $GLOBALS['strUploadedRequired'] = "Uploaden van een bestand is vereist";
 $GLOBALS['strUploadedFileTooBig'] = "Het geüploade bestand is te groot. Zorg ervoor dat het kleiner dan %s bytes is";
+$GLOBALS['strErrorStoringFile'] = "Het geüploade bestand kon niet worden opgeslagen. Bekijk het foutenlogboek voor meer informatie.";
 
 // Email
 $GLOBALS['strSirMadam'] = "Meneer/mevrouw";
@@ -1243,6 +1249,9 @@ $GLOBALS['strHtml5InvalidFileType'] = "Ongeldig bestandstype: %s";
 $GLOBALS['strHtml5MultipleIndexHtml'] = "Meerdere 'index.html' bestanden gevonden";
 $GLOBALS['strHtml5NoHtml'] = "Geen '*.html' bestand gevonden";
 $GLOBALS['strHtml5MultipleHtml'] = "Meerdere '*.html' bestanden gevonden. Hernoem het hoofdbestand naar 'index.html'";
+$GLOBALS['strHtml5InvalidZip'] = "Ongeldig HTML5 ZIP-archief";
+$GLOBALS['strHtml5ZipTooLarge'] = "HTML5 ZIP-archief overschrijdt de toegestane grootte";
+$GLOBALS['strHtml5ZipTooManyEntries'] = "HTML5 ZIP-archief bevat te veel bestanden";
 
 /* ------------------------------------------------------- */
 /* Password strength                                       */

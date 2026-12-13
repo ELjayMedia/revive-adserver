@@ -89,8 +89,8 @@ class Plugins_Authentication extends OX_Component
         }
 
         return [
-            'username' => MAX_commonGetPostValueUnslashed('username'),
-            'password' => MAX_commonGetPostValueUnslashed('password'),
+            'username' => trim($_POST['username']),
+            'password' => $_POST['password'],
         ];
     }
 
@@ -402,12 +402,11 @@ class Plugins_Authentication extends OX_Component
         if ($doUsers->user_id) {
             $doUsers->update();
             return $doUsers->user_id;
-        } else {
-            $doUsers->default_account_id = $accountId;
-            $doUsers->username = $login;
-            $doUsers->password = null === $password ? '' : $this->getPasswordHash($password);
-            return $doUsers->insert();
         }
+        $doUsers->default_account_id = $accountId;
+        $doUsers->username = $login;
+        $doUsers->password = null === $password ? '' : $this->getPasswordHash($password);
+        return $doUsers->insert();
     }
 
     /**

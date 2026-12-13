@@ -435,42 +435,6 @@ class DB_DataObjectAuditTest extends DalUnitTestCase
         DataGenerator::cleanUp(['accounts', 'affiliates', 'channel', 'audit']);
     }
 
-    /**
-     * NOTE: Test disabled, category auditing disabled...
-     */
-    public function XXXtestAuditCategory()
-    {
-        $doCategory = OA_Dal::factoryDO('category');
-        $context = 'category';
-
-        $doCategory->name = 'Category A';
-        $categoryId = DataGenerator::generateOne($doCategory);
-        $oAudit = $this->_fetchAuditRecord($context, OA_AUDIT_ACTION_INSERT);
-        $aAudit = unserialize($oAudit->details);
-        $this->assertEqual($oAudit->username, OA_TEST_AUDIT_USERNAME);
-        $this->assertEqual($oAudit->contextid, $categoryId);
-        $this->assertEqual($aAudit['key_desc'], $doCategory->name);
-        $this->assertEqual($aAudit['category_id'], $categoryId);
-        $this->assertEqual($aAudit['name'], $doCategory->name);
-
-        $doCategory = OA_Dal::staticGetDO('category', $categoryId);
-        $doCategory->name = 'Category B';
-        $doCategory->update();
-        $oAudit = $this->_fetchAuditRecord($context, OA_AUDIT_ACTION_UPDATE);
-        $aAudit = unserialize($oAudit->details);
-        $this->assertEqual($oAudit->username, OA_TEST_AUDIT_USERNAME);
-        $this->assertEqual($aAudit['name']['is'], $doCategory->name);
-        $this->assertEqual($aAudit['name']['was'], 'Category A');
-
-        $doCategory->delete();
-        $oAudit = $this->_fetchAuditRecord($context, OA_AUDIT_ACTION_DELETE);
-        $aAudit = unserialize($oAudit->details);
-        $this->assertEqual($oAudit->username, OA_TEST_AUDIT_USERNAME);
-        $this->assertEqual($aAudit['category_id'], $categoryId);
-
-        DataGenerator::cleanUp(['accounts', 'category', 'audit']);
-    }
-
     public function testAuditClient()
     {
         $doClients = OA_Dal::factoryDO($context = 'clients');
@@ -807,11 +771,11 @@ class DB_DataObjectAuditTest extends DalUnitTestCase
         $clientId = DataGenerator::generateOne($doClients);
 
         // delete the agency record
-        // audit event 7 & 8 & 9 (1 agency, 1 client, 1 acc)
+        // audit event 7-10 (1 agency, 1 client, 2 accounts)
         $doAgency->delete();
 
         $aAudit = $this->_fetchAuditArrayAll();
-        $this->assertEqual(count($aAudit), 9, 'wrong number of audit records');
+        $this->assertEqual(count($aAudit), 10, 'wrong number of audit records');
 
         // test 1: default agency account insert audited
         $this->assertTrue(isset($aAudit[1]));
@@ -934,7 +898,7 @@ class DB_DataObjectAuditTest extends DalUnitTestCase
         $this->assertEqual($aEvent['array']['clientname'], 'Client A');
         $this->assertEqual($aEvent['array']['agencyid'], $agencyId1);
 
-        // test 9: new agency account delete audited
+        // test 9: client account delete audited
         $this->assertTrue(isset($aAudit[9]));
         $aEvent = $aAudit[9];
         $this->assertIsA($aEvent, 'array');
@@ -942,7 +906,19 @@ class DB_DataObjectAuditTest extends DalUnitTestCase
         $this->assertEqual($aEvent['actionid'], OA_AUDIT_ACTION_DELETE);
         $this->assertEqual($aEvent['context'], 'accounts');
         $this->assertEqual($aEvent['username'], OA_TEST_AUDIT_USERNAME);
-        //$this->assertEqual($aEvent['contextid'],$agencyId1);
+        $this->assertIsA($aEvent['array'], 'array');
+        $this->assertEqual($aEvent['array']['key_desc'], 'Client A');
+        $this->assertEqual($aEvent['array']['account_name'], 'Client A');
+        $this->assertEqual($aEvent['array']['account_type'], 'ADVERTISER');
+
+        // test 10: agency account delete audited
+        $this->assertTrue(isset($aAudit[10]));
+        $aEvent = $aAudit[10];
+        $this->assertIsA($aEvent, 'array');
+        $this->assertEqual($aEvent['auditid'], 10);
+        $this->assertEqual($aEvent['actionid'], OA_AUDIT_ACTION_DELETE);
+        $this->assertEqual($aEvent['context'], 'accounts');
+        $this->assertEqual($aEvent['username'], OA_TEST_AUDIT_USERNAME);
         $this->assertIsA($aEvent['array'], 'array');
         $this->assertEqual($aEvent['array']['key_desc'], 'Agency Changed');
         $this->assertEqual($aEvent['array']['account_name'], 'Agency Changed');

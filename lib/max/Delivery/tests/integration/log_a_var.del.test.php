@@ -56,9 +56,27 @@ class Test_Max_Delivery_Log_A_Var extends UnitTestCase
                 'type' => 'string',
                 'variablecode' => '',
             ],
+            77 => [
+                'variable_id' => 77,
+                'tracker_id' => 1,
+                'name' => 'bazVar',
+                'type' => 'numeric',
+                'variablecode' => '',
+            ],
+            88 => [
+                'variable_id' => 88,
+                'tracker_id' => 1,
+                'name' => 'quxVar',
+                'type' => 'numeric',
+                'variablecode' => '',
+            ],
         ];
         $_GET['fooVar'] = 'foo';
         $_GET['barVar'] = 'bar';
+        // Overflows to INF when cast to float: must not be logged
+        $_GET['bazVar'] = str_repeat('9', 400);
+        // Currency and thousand separators are stripped
+        $_GET['quxVar'] = '$1,234.50';
         MAX_Delivery_log_logVariableValues($aVariables, 1, 1, 'singleDB');
 
         // Install the openXDeliveryLog plugin
@@ -75,17 +93,38 @@ class Test_Max_Delivery_Log_A_Var extends UnitTestCase
         $rows = $doData_bkt_a_var->getRowCount();
         $this->assertEqual($rows, 0);
 
+        $aConversion = [
+            'action_type' => MAX_CONNECTION_AD_CLICK,
+            'tracker_type' => MAX_CONNECTION_TYPE_SALE,
+            'status' => MAX_CONNECTION_STATUS_APPROVED,
+            'cid' => 2,
+            'zid' => 3,
+            'dt' => $GLOBALS['_MAX']['NOW'] - 60,
+            'window' => 60,
+        ];
+        $previousRemoteAddr = $_SERVER['REMOTE_ADDR'] ?? null;
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.99';
+        $aConversionInfo = MAX_Delivery_log_logConversion(1, $aConversion);
+        $this->assertTrue(is_array($aConversionInfo));
+        $serverConvId = $aConversionInfo['deliveryLog:oxLogConversion:logConversion']['server_conv_id'];
+
+        // A variable request for another tracker cannot attach to this conversion.
+        MAX_Delivery_log_logVariableValues($aVariables, 2, $serverConvId, 'singleDB');
+        $doData_bkt_a_var = OA_Dal::factoryDO('data_bkt_a_var');
+        $doData_bkt_a_var->find();
+        $this->assertEqual($doData_bkt_a_var->getRowCount(), 0);
+
         // Call the variable value logging function
-        MAX_Delivery_log_logVariableValues($aVariables, 1, 1, 'singleDB');
+        MAX_Delivery_log_logVariableValues($aVariables, 1, $serverConvId, 'singleDB');
 
         // Ensure that the data was logged correctly
         $doData_bkt_a_var = OA_Dal::factoryDO('data_bkt_a_var');
         $doData_bkt_a_var->find();
         $rows = $doData_bkt_a_var->getRowCount();
-        $this->assertEqual($rows, 2);
+        $this->assertEqual($rows, 3);
 
         $doData_bkt_a_var = OA_Dal::factoryDO('data_bkt_a_var');
-        $doData_bkt_a_var->server_conv_id = 1;
+        $doData_bkt_a_var->server_conv_id = $serverConvId;
         $doData_bkt_a_var->server_raw_ip = 'singleDB';
         $doData_bkt_a_var->tracker_variable_id = 55;
         $doData_bkt_a_var->find();
@@ -95,11 +134,28 @@ class Test_Max_Delivery_Log_A_Var extends UnitTestCase
         $this->assertEqual($doData_bkt_a_var->value, 'foo');
         $this->assertEqual($doData_bkt_a_var->date_time, $oNowDate->format('%Y-%m-%d %H:%M:%S'));
 
+        $doData_bkt_a_var = OA_Dal::factoryDO('data_bkt_a_var');
+        $doData_bkt_a_var->server_conv_id = $serverConvId;
+        $doData_bkt_a_var->tracker_variable_id = 77;
+        $this->assertEqual($doData_bkt_a_var->find(), 0);
+
+        $doData_bkt_a_var = OA_Dal::factoryDO('data_bkt_a_var');
+        $doData_bkt_a_var->server_conv_id = $serverConvId;
+        $doData_bkt_a_var->tracker_variable_id = 88;
+        $this->assertEqual($doData_bkt_a_var->find(true), 1);
+        $this->assertEqual($doData_bkt_a_var->value, '1234.5');
+
+        unset($_GET['fooVar'], $_GET['barVar'], $_GET['bazVar'], $_GET['quxVar']);
 
         // Uninstall the openXDeliveryLog plugin
         TestEnv::uninstallPluginPackage('openXDeliveryLog', false);
 
         // Restore the test configuration file
         TestEnv::restoreConfig();
+        if ($previousRemoteAddr === null) {
+            unset($_SERVER['REMOTE_ADDR']);
+        } else {
+            $_SERVER['REMOTE_ADDR'] = $previousRemoteAddr;
+        }
     }
 }

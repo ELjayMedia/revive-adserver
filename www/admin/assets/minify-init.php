@@ -38,6 +38,7 @@ $oxpJs = [
     'js/formValidation.js',
     'js/ox.security.js',
     'js/ox.download.js',
+    'js/ox.bannerpreview.js',
 ];
 
 $commonCss = [
@@ -57,10 +58,10 @@ $oxpCssLtr = [
     'css/interface-ltr.css',
 ];
 
-$oxpCssRtl = [
+$oxpCssRtl = array_merge($oxpCssLtr, [
     'css/chrome-rtl.css',
     'css/interface-rtl.css',
-];
+]);
 
 $oxpCssInstallLtr = array_merge($oxpCssLtr, ['css/install.css']);
 $oxpCssInstallRtl = array_merge($oxpCssRtl, ['css/install.css']);

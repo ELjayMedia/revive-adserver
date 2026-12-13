@@ -692,7 +692,6 @@ $GLOBALS['strZoneProbListChainLoop'] = "Die Verkettung dieser Zone(n) ist eine E
 $GLOBALS['strSelectZoneType'] = "Einbindungsmöglichkeiten für Banner ";
 $GLOBALS['strLinkedBanners'] = "Werbemittel individuell verlinken";
 $GLOBALS['strCampaignDefaults'] = "Werbemittel aufgrund zugehöriger Kampagne verlinken";
-$GLOBALS['strLinkedCategories'] = "Werbemittel nach Kategorien verlinken";
 $GLOBALS['strWithXBanners'] = "%d Banner";
 $GLOBALS['strRawQueryString'] = "Schlüsselwort";
 $GLOBALS['strIncludedBanners'] = "Verknüpfte Banner";
@@ -764,7 +763,13 @@ $GLOBALS['strLimitations'] = "Auslieferungsregeln";
 $GLOBALS['strWorksheets'] = "Arbeitsblätter";
 
 // Admin_UI_Fields
+$GLOBALS['strShow'] = "Zeigen";
 $GLOBALS['strAllAdvertisers'] = "Alle Werbetreibende";
+$GLOBALS['strActiveAdvertisers'] = "Aktive Werbetreibende";
+$GLOBALS['strAllCampaigns'] = "Alle Kampagnen";
+$GLOBALS['strActiveCampaigns'] = "Aktive Kampagnen";
+$GLOBALS['strAllBanners'] = "Alle Banner";
+$GLOBALS['strActiveBanners'] = "Aktive Banner";
 $GLOBALS['strAnonAdvertisers'] = "Deaktivierte Werbetreibende";
 $GLOBALS['strAllPublishers'] = "Alle Webseiten";
 $GLOBALS['strAnonPublishers'] = "Anonyme Webseiten";
@@ -843,6 +848,7 @@ $GLOBALS['strXPositiveWholeNumberField'] = "%s muß eine positive ganze Zahl sei
 $GLOBALS['strInvalidWebsiteURL'] = "Ungültige Webseiten-URL";
 $GLOBALS['strUploadedRequired'] = "Hochladen einer Datei ist erforderlich";
 $GLOBALS['strUploadedFileTooBig'] = "Die hochgeladene Datei ist zu groß. Bitte stellen Sie sicher, dass sie unter %s Bytes ist";
+$GLOBALS['strErrorStoringFile'] = "Die hochgeladene Datei konnte nicht gespeichert werden. Bitte überprüfen Sie das Debug-Log für Details.";
 
 // Email
 $GLOBALS['strSirMadam'] = "Sehr geehrte Damen und Herren";
@@ -1239,6 +1245,9 @@ $GLOBALS['strHtml5InvalidFileType'] = "Ungültiger Dateityp: %s";
 $GLOBALS['strHtml5MultipleIndexHtml'] = "Mehrere 'index.html' Dateien gefunden";
 $GLOBALS['strHtml5NoHtml'] = "Keine '*.html' Datei gefunden";
 $GLOBALS['strHtml5MultipleHtml'] = "Mehrere '*.html' Dateien gefunden, bitte umbenennen Sie die Hauptdatei in 'index.html'";
+$GLOBALS['strHtml5InvalidZip'] = "Ungültiges HTML5 ZIP-Archiv";
+$GLOBALS['strHtml5ZipTooLarge'] = "HTML5 ZIP-Archiv überschreitet die zulässige Größe";
+$GLOBALS['strHtml5ZipTooManyEntries'] = "HTML5 ZIP-Archiv enthält zu viele Dateien";
 
 /* ------------------------------------------------------- */
 /* Password strength                                       */

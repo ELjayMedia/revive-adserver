@@ -268,7 +268,8 @@ class Admin_DA
             SqlBuilder::_getTableLimitations($aTables, $aParams),
         );
 
-        $aGroupBy = [$key];
+        // An output alias can also name a different input column (e.g. s.zone_id).
+        $aGroupBy = [array_search($key, $aColumns, true) ?: $key];
 
         return SqlBuilder::_select($aColumns, $aTables, $aLimitations, $aGroupBy, $key);
     }
@@ -288,9 +289,7 @@ class Admin_DA
     public static function _getUniqueName(&$aEntity, $aOtherEntities, $str)
     {
         $same = false;
-        if (!isset($str)) {
-            $str = 'copy';
-        }
+        $str ??= 'copy';
         $name = $aEntity['name'];
         foreach ($aOtherEntities as $aOtherEntity) {
             if ($name == $aOtherEntity['name']) {
@@ -400,9 +399,7 @@ class Admin_DA
     }
 
     /**
-     * Reads the zone data and returns an information about the zone.
-     * You have to look into the method to see what it actually
-     * returns and when.
+     * Returns banner selection filters for the zone's agency, type and size.
      *
      * @param integer $zoneId
      * @return array
@@ -419,6 +416,7 @@ class Admin_DA
         if ($aZone['type'] == phpAds_ZoneText) {
             $aParams['ad_type'] = 'txt';
         } else {
+            $aParams['ad_type'] = $aZone['type'] == MAX_ZoneEmail ? '!htmltxt' : '!txt';
             if ($aZone['width'] != -1) {
                 $aParams['ad_width'] = $aZone['width'];
             }
@@ -655,9 +653,8 @@ class Admin_DA
         $where = '';
         if (empty($connectionId)) {
             return false;
-        } else {
-            $connectionId = (int) $connectionId;
         }
+        $connectionId = (int) $connectionId;
 
         if (OA_Permission::isAccount(OA_ACCOUNT_TRAFFICKER)) {
             $publisherId = OA_Permission::getEntityId();
@@ -841,21 +838,6 @@ class Admin_DA
     }
 
     // +---------------------------------------+
-    // | generic DA methods                    |
-    // |                                       |
-    // +---------------------------------------+
-
-    public static function addCategory($aVariables)
-    {
-        return Admin_DA::_addEntity('category', $aVariables);
-    }
-
-    public static function addAdCategory($aVariables)
-    {
-        return Admin_DA::_addEntity('ad_category_assoc', $aVariables);
-    }
-
-    // +---------------------------------------+
     // | ad - zone associations                |
     // +---------------------------------------+
     public static function addAdZone($aVariables)
@@ -889,61 +871,64 @@ class Admin_DA
     {
         // Suppress PEAR error handling for this method...
         PEAR::pushErrorHandling(null);
-        require_once('Date.php');
-        // This is an email zone, so check all current linked ads for active date ranges
-        $aOtherAds = Admin_DA::getAdZones(['zone_id' => $zoneId]);
-        $campaignVariables = Admin_DA::getPlacement($campaignid);
-        if ($newStart) {
-            $campaignVariables['activate_time'] = $newStart;
-        }
-        if ($newEnd) {
-            $campaignVariables['expire_time'] = $newEnd;
-        }
-
-        if (empty($campaignVariables['activate_time']) && empty($campaignVariables['expire_time'])) {
-            return PEAR::raiseError(sprintf($GLOBALS['strEmailNoDates'], PRODUCT_NAME), MAX_ERROR_EMAILNODATES);
-        }
-        $campaignStart = new Date($campaignVariables['activate_time']);
-        $campaignStart->setTZbyID('UTC');
-        $campaignEnd = new Date($campaignVariables['expire_time']);
-        $campaignEnd->setTZbyID('UTC');
-
-        $okToLink = true;
-        foreach ($aOtherAds as $azaID => $aAdVariables) {
-            $aOtherAdVariables = Admin_DA::getAd($aAdVariables['ad_id']);
-            if ($aOtherAdVariables['placement_id'] == $campaignid) {
-                continue;
+        try {
+            require_once('Date.php');
+            // This is an email zone, so check all current linked ads for active date ranges
+            $aOtherAds = Admin_DA::getAdZones(['zone_id' => $zoneId]);
+            $campaignVariables = Admin_DA::getPlacement($campaignid);
+            if ($newStart) {
+                $campaignVariables['activate_time'] = $newStart;
             }
-            $otherCampaignVariables = Admin_DA::getPlacement($aOtherAdVariables['placement_id']);
-
-            if (empty($otherCampaignVariables['activate_time'])
-                || empty($otherCampaignVariables['expire_time'])) {
-                $okToLink = false;
-                break;
+            if ($newEnd) {
+                $campaignVariables['expire_time'] = $newEnd;
             }
 
-            // Do not allow link if either start or end date is within another linked campaign dates
-            $otherCampaignStart = new Date($otherCampaignVariables['activate_time']);
-            $otherCampaignStart->setTZbyID('UTC');
-            $otherCampaignEnd = new Date($otherCampaignVariables['expire_time']);
-            $otherCampaignEnd->setTZbyID('UTC');
-
-            if ($campaignStart->equals($otherCampaignStart) || $campaignEnd->equals($otherCampaignEnd)) {
-                $okToLink = false;
-                break;
+            if (empty($campaignVariables['activate_time']) && empty($campaignVariables['expire_time'])) {
+                return PEAR::raiseError(sprintf($GLOBALS['strEmailNoDates'], PRODUCT_NAME), MAX_ERROR_EMAILNODATES);
             }
+            $campaignStart = new Date($campaignVariables['activate_time']);
+            $campaignStart->setTZbyID('UTC');
+            $campaignEnd = new Date($campaignVariables['expire_time']);
+            $campaignEnd->setTZbyID('UTC');
 
-            if ($campaignStart->before($otherCampaignEnd) && $campaignEnd->after($otherCampaignStart)) {
-                $okToLink = false;
-                break;
+            $okToLink = true;
+            foreach ($aOtherAds as $azaID => $aAdVariables) {
+                $aOtherAdVariables = Admin_DA::getAd($aAdVariables['ad_id']);
+                if ($aOtherAdVariables['placement_id'] == $campaignid) {
+                    continue;
+                }
+                $otherCampaignVariables = Admin_DA::getPlacement($aOtherAdVariables['placement_id']);
+
+                if (empty($otherCampaignVariables['activate_time'])
+                    || empty($otherCampaignVariables['expire_time'])) {
+                    $okToLink = false;
+                    break;
+                }
+
+                // Do not allow link if either start or end date is within another linked campaign dates
+                $otherCampaignStart = new Date($otherCampaignVariables['activate_time']);
+                $otherCampaignStart->setTZbyID('UTC');
+                $otherCampaignEnd = new Date($otherCampaignVariables['expire_time']);
+                $otherCampaignEnd->setTZbyID('UTC');
+
+                if ($campaignStart->equals($otherCampaignStart) || $campaignEnd->equals($otherCampaignEnd)) {
+                    $okToLink = false;
+                    break;
+                }
+
+                if ($campaignStart->before($otherCampaignEnd) && $campaignEnd->after($otherCampaignStart)) {
+                    $okToLink = false;
+                    break;
+                }
             }
+            if (!$okToLink) {
+                $link = "campaign-edit.php?clientid={$otherCampaignVariables['advertiser_id']}&campaignid={$otherCampaignVariables['placement_id']}";
+                return PEAR::raiseError($GLOBALS['strDatesConflict'] . ": <a href='{$link}'>" . htmlspecialchars($otherCampaignVariables['name']) . "</a>", MAX_ERROR_EXISTINGCAMPAIGNFORDATES);
+            }
+            return true;
+        } finally {
+            PEAR::popErrorHandling();
         }
-        if (!$okToLink) {
-            $link = "campaign-edit.php?clientid={$otherCampaignVariables['advertiser_id']}&campaignid={$otherCampaignVariables['placement_id']}";
-            return PEAR::raiseError($GLOBALS['strDatesConflict'] . ": <a href='{$link}'>" . $otherCampaignVariables['name'] . "</a>", MAX_ERROR_EXISTINGCAMPAIGNFORDATES);
-        }
-        PEAR::popErrorHandling();
-        return true;
     }
 
     public static function _checkBannerZoneAdAssoc($aZone, $bannerType, $contentType = null)
@@ -961,7 +946,7 @@ class Admin_DA
         //  return false if banner is not allowed to be linked to selected zone type
         if ((($aZone['type'] != MAX_ZoneEmail) && !in_array($bannerType, $aAllowedBannerType)) ||
            (($aZone['type'] == MAX_ZoneEmail) && (!in_array($bannerType, $aAllowedBannerType) || !in_array($contentType, $aAllowedContentType)))) {
-            return PEAR::raiseError('This banner is the wrong type for this zone - <a href="zone-edit.php?affiliateid=' . $aZone['publisher_id'] . '&zoneid=' . $aZone['zone_id'] . '">' . $aZone['name'] . '</a>', MAX_ERROR_INVALIDBANNERTYPE);
+            return PEAR::raiseError('This banner is the wrong type for this zone - <a href="zone-edit.php?affiliateid=' . $aZone['publisher_id'] . '&zoneid=' . $aZone['zone_id'] . '">' . htmlspecialchars($aZone['name']) . '</a>', MAX_ERROR_INVALIDBANNERTYPE);
         }
         return true;
     }
@@ -1001,13 +986,11 @@ class Admin_DA
                     return PEAR::raiseError('Text banner can be linked only to text zone', MAX_ERROR_INVALIDBANNERSIZE);
                 }
                 return true;
-            } else {
-                return PEAR::raiseError('This banner is the wrong size for this zone', MAX_ERROR_INVALIDBANNERSIZE);
             }
-        } else {
-            // If already linked...
-            return PEAR::raiseError('This banner is already linked to this zone', MAX_ERROR_ALREADYLINKED);
+            return PEAR::raiseError('This banner is the wrong size for this zone', MAX_ERROR_INVALIDBANNERSIZE);
         }
+        // If already linked...
+        return PEAR::raiseError('This banner is already linked to this zone', MAX_ERROR_ALREADYLINKED);
     }
 
     public static function duplicateAdZone($aAdZone)

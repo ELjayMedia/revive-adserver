@@ -42,17 +42,17 @@ function phpAds_ImageStore($type, $name, $buffer, $overwrite = false)
 
         $filesystem = new \League\Flysystem\Filesystem(new \RV\Bridge\Flysystem\SqlStoredBannerAdapter());
 
-        if (!$overwrite && $filesystem->has($name)) {
+        if (!$overwrite && $filesystem->fileExists($name)) {
             $name = \RV\Bridge\Flysystem\SqlStoredBannerAdapter::getUniqueNameForDuplication($name);
         }
     }
 
     try {
-        if ($filesystem->put($name, $buffer)) {
-            return $name;
-        }
-    } catch (\Exception) {
-        // The previous behaviour was to ignore errors, so that's what we do here too
+        $filesystem->write($name, $buffer);
+        return $name;
+    } catch (\Exception $e) {
+        // Callers only get false, so log the reason (e.g. a missing or unwritable images folder)
+        OA::debug("Unable to store {$type} image {$name}: " . $e->getMessage(), PEAR_LOG_ERR);
     }
 
     return false;
@@ -65,10 +65,11 @@ function phpAds_ImageStore($type, $name, $buffer, $overwrite = false)
  *
  * @param string $type
  * @param string $name
+ * @param array|null $auditAccountIds Owning accounts for the newly copied SQL image.
  *
  * @return string|false
  */
-function phpAds_ImageDuplicate($type, $name)
+function phpAds_ImageDuplicate($type, $name, ?array $auditAccountIds = null)
 {
     // Strip existing path
     $name = basename($name);
@@ -79,14 +80,13 @@ function phpAds_ImageDuplicate($type, $name)
         return $name;
     }
 
-    $filesystem = new \League\Flysystem\Filesystem(new \RV\Bridge\Flysystem\SqlStoredBannerAdapter());
+    $filesystem = new \League\Flysystem\Filesystem(new \RV\Bridge\Flysystem\SqlStoredBannerAdapter($auditAccountIds));
 
     $destName = \RV\Bridge\Flysystem\SqlStoredBannerAdapter::getUniqueNameForDuplication($name);
 
     try {
-        if ($filesystem->copy($name, $destName)) {
-            return $destName;
-        }
+        $filesystem->copy($name, $destName);
+        return $destName;
     } catch (\Exception) {
         // The previous behaviour was to ignore errors, so that's what we do here too
     }
@@ -150,7 +150,11 @@ function phpAds_ImageDelete($type, $name)
     }
 
     try {
-        return $filesystem->delete($name);
+        if (!$filesystem->fileExists($name)) {
+            return false;
+        }
+        $filesystem->delete($name);
+        return true;
     } catch (\Exception) {
         // The previous behaviour was to ignore errors, so that's what we do here too
     }
@@ -181,7 +185,7 @@ function phpAds_ImageSize($type, $name)
     }
 
     try {
-        return $filesystem->getSize($name);
+        return $filesystem->fileSize($name);
     } catch (\Exception) {
         // The previous behaviour was to ignore errors, so that's what we do here too
     }
